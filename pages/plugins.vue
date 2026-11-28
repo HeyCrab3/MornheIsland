@@ -2,16 +2,14 @@
   <div>
     <div class="flex items-center justify-between mb-5 flex-wrap gap-3">
       <div>
-        <h1 class="text-2xl font-semibold mb-1">插件管理</h1>
-        <p class="text-sm text-gray-500">
-          从 ClassIsland 插件市场导入插件，并按配置组对账分发到集控设备
-        </p>
+        <h1 class="text-2xl font-semibold mb-1">{{ $t('sidebar.items.plugins') }}</h1>
+        <p class="text-sm text-gray-500">{{ $t('pages.plugins.extra.subtitle') }}</p>
       </div>
       <el-radio-group v-model="tab">
-        <el-radio-button value="market">插件市场</el-radio-button>
-        <el-radio-button value="local">本地插件</el-radio-button>
-        <el-radio-button value="profile">配置组</el-radio-button>
-        <el-radio-button value="compliance">部署状态</el-radio-button>
+        <el-radio-button value="market">{{ $t('pages.plugins.extra.marketTab') }}</el-radio-button>
+        <el-radio-button value="local">{{ $t('pages.plugins.extra.localTab') }}</el-radio-button>
+        <el-radio-button value="profile">{{ $t('pages.plugins.extra.profileTab') }}</el-radio-button>
+        <el-radio-button value="compliance">{{ $t('pages.plugins.extra.complianceTab') }}</el-radio-button>
       </el-radio-group>
     </div>
 
@@ -22,155 +20,83 @@
           <el-icon :size="20"><MagicStick /></el-icon>
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-semibold mb-1">
-            在分发插件之前，先装「莫宁岛集控扩展」插件
-          </div>
-          <p class="text-xs text-gray-500 leading-relaxed">
-            ClassIsland
-            不支持由服务端安装插件，所以每台机器要先手动装一次引导插件；装好之后，
-            下方分发的插件它才收得到。若已装，对账会显示「已是最新」。<el-button
-              size="small"
-              type="primary"
-              @click="openBootstrap"
-              >点击下载集控扩展插件</el-button
-            >
+          <div class="font-semibold mb-1">{{ $t('pages.plugins.extra.bootstrapFirst') }}</div>
+          <p class="text-xs text-gray-500 mb-2 leading-relaxed">
+            {{ $t('pages.plugins.extra.bootstrapIntro') }}
           </p>
+          <div class="flex items-center gap-2 flex-wrap">
+            <el-input
+              :model-value="bootstrapForm.url"
+              size="small"
+              class="bootstrap-input"
+              readonly
+            />
+            <el-button size="small" @click="copyBootstrap">{{ $t('components.notifyqrdialog.extra.copy') }}</el-button>
+            <el-button size="small" type="primary" @click="openBootstrap">{{ $t('pages.plugins.extra.download') }}</el-button>
+            <el-tag v-if="bootstrapForm.isDefault" size="small" type="info" effect="plain">{{ $t('pages.plugins.extra.defaultAddress') }}</el-tag>
+          </div>
         </div>
       </div>
     </el-card>
 
     <!-- ==================== 插件市场 ==================== -->
     <div v-if="tab === 'market'">
-      <el-input
-        v-model="search"
-        placeholder="搜索插件名称 / 作者 / 描述"
-        clearable
-        class="mb-4 max-w-md"
-      >
-        <template #prefix
-          ><el-icon><Search /></el-icon
-        ></template>
+      <el-input v-model="search" :placeholder="$t('pages.plugins.searchPluginHint')" clearable class="mb-4 max-w-md">
+        <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
 
       <div v-loading="marketLoading" class="min-h-40">
-        <div
-          v-if="filteredMarket.length"
-          class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-        >
-          <el-card
-            v-for="p in filteredMarket"
-            :key="p.id"
-            shadow="hover"
-            class="plugin-card"
-          >
+        <div v-if="filteredMarket.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <el-card v-for="p in filteredMarket" :key="p.id" shadow="hover" class="plugin-card">
             <div class="flex items-start gap-3">
               <div class="plugin-icon">
-                <img
-                  v-if="p.iconUrl"
-                  :src="p.iconUrl"
-                  alt=""
-                  @error="
-                    ($event.target as HTMLImageElement).style.display = 'none'
-                  "
-                />
+                <img v-if="p.iconUrl" :src="p.iconUrl" alt="" @error="($event.target as HTMLImageElement).style.display = 'none'" />
               </div>
               <div class="flex-1 min-w-0">
                 <div class="font-semibold truncate">{{ p.name }}</div>
-                <div class="text-xs text-gray-400 truncate">
-                  v{{ p.version }} · {{ p.author }}
-                </div>
+                <div class="text-xs text-gray-400 truncate">v{{ p.version }} · {{ p.author }}</div>
               </div>
             </div>
 
-            <div class="mt-2 text-xs text-gray-500 plugin-desc">
-              {{ p.description }}
-            </div>
+            <div class="mt-2 text-xs text-gray-500 plugin-desc">{{ p.description }}</div>
 
             <div class="mt-3 flex items-center gap-3 text-xs text-gray-400">
               <span>↓ {{ p.downloadCount }}</span>
               <span>★ {{ p.starsCount }}</span>
-              <span v-if="p.dependencies?.length"
-                >依赖 {{ p.dependencies.length }}</span
-              >
+              <span v-if="p.dependencies?.length">{{ $t('pages.plugins.extra.dependenciesCount', { count: p.dependencies.length }) }}</span>
             </div>
 
-            <div
-              class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5"
-            >
-              <el-button
-                size="small"
-                type="primary"
-                :loading="importingId === p.id"
-                @click="importFromMarket(p)"
-              >
-                导入
+            <div class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5">
+              <el-button size="small" type="primary" :loading="importingId === p.id" @click="importFromMarket(p)">
+                {{ $t('pages.backup.plugins') }}
               </el-button>
-              <el-button v-if="p.url" size="small" text @click="openUrl(p.url)"
-                >仓库</el-button
-              >
+              <el-button v-if="p.url" size="small" text @click="openUrl(p.url)">{{ $t('pages.plugins.extra.repository') }}</el-button>
             </div>
           </el-card>
         </div>
-        <el-empty v-else :image-size="100" description="暂无匹配插件" />
+        <el-empty v-else :image-size="100" :description="$t('pages.plugins.noMatchingPlugins')" />
       </div>
     </div>
 
     <!-- ==================== 本地插件 ==================== -->
     <div v-else-if="tab === 'local'">
-      <el-alert class="my-4" type="error" :closable="false">
-        <template #title
-          ><span class="text-lg font-medium"
-            >切莫安装来源不明的插件 保护自己班的白板安全</span
-          ></template
-        >
-        <div class="text-md">
-          莫宁岛的URL直链插件安装功能只会校验插件的元数据是否正确，并不会检查插件的安全性，元数据无误后会直接入库并跟随插件组下发到各个设备。<br />
-          因此，一旦安装了不明来源的插件，<span class="font-bold"
-            >我们是无法保证插件的安全性的！</span
-          >其他来源的插件的安全性难以保证，存在远程代码执行的风险，甚至可能自身就包含病毒，感染配置组内所有交互式白板，<span
-            class="font-bold"
-            >轻则影响正常教学秩序，重则导致全年级甚至全校无法正常上课！</span
-          >我们强烈建议您只从 ClassIsland 官方的插件市场下载插件。<br />
-          如果您确实需要安装其他来源的插件，请务必确认插件的安全性，并且在安装后及时检查插件的行为，确保其不会对您的设备和数据造成损害。<span
-            class="font-bold"
-            >莫宁岛、Crab Studio
-            以及运营主体不会对您安装不明来源插件所导致的后果负责！</span
-          >
-        </div>
-      </el-alert>
-      <div class="flex items-center justify-end gap-2 my-4 flex-wrap">
+      <div class="flex items-center justify-end gap-2 mb-4 flex-wrap">
         <el-button :loading="checkingUpdates" @click="checkUpdates">
-          <el-icon class="mr-1"><Refresh /></el-icon>检查更新
+          <el-icon class="mr-1"><Refresh /></el-icon>{{ $t('pages.plugins.extra.checkUpdates') }}
         </el-button>
-        <el-button :loading="deduping" @click="dedupePlugins"
-          >清理重复</el-button
-        >
+        <el-button :loading="deduping" @click="dedupePlugins">{{ $t('pages.plugins.extra.dedupe') }}</el-button>
         <el-button @click="showFromUrl = true">
-          <el-icon class="mr-1"><Link /></el-icon>从 URL 添加
+          <el-icon class="mr-1"><Link /></el-icon>{{ $t('pages.plugins.extra.addFromUrl') }}
         </el-button>
         <el-button @click="triggerUpload">
-          <el-icon class="mr-1"><Upload /></el-icon>上传 .cipx
+          <el-icon class="mr-1"><Upload /></el-icon>{{ $t('pages.plugins.extra.uploadCipx') }}
         </el-button>
-        <input
-          ref="fileInput"
-          type="file"
-          accept=".cipx"
-          hidden
-          @change="onFileChange"
-        />
+        <input ref="fileInput" type="file" accept=".cipx" hidden @change="onFileChange" />
       </div>
 
       <div v-loading="localLoading" class="min-h-40">
-        <div
-          v-if="localPlugins.length"
-          class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-        >
-          <el-card
-            v-for="p in localPlugins"
-            :key="p._id"
-            shadow="hover"
-            class="plugin-card"
-          >
+        <div v-if="localPlugins.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <el-card v-for="p in localPlugins" :key="p._id" shadow="hover" class="plugin-card">
             <div class="flex items-start gap-3">
               <div class="plugin-icon">
                 <el-icon :size="20"><Grid /></el-icon>
@@ -178,8 +104,7 @@
               <div class="flex-1 min-w-0">
                 <div class="font-semibold truncate">{{ p.name }}</div>
                 <div class="text-xs text-gray-400">
-                  {{ p.version ? "v" + p.version + " · " : ""
-                  }}{{ formatSize(p.size) }}
+                  {{ p.version ? 'v' + p.version + ' · ' : '' }}{{ formatSize(p.size) }}
                 </div>
               </div>
               <el-tag
@@ -191,53 +116,23 @@
               </el-tag>
             </div>
 
-            <div
-              v-if="p.url"
-              class="mt-2 text-xs text-gray-400 truncate"
-              :title="p.url"
-            >
-              来源 {{ p.url }}
+            <div v-if="p.url" class="mt-2 text-xs text-gray-400 truncate" :title="p.url">
+              {{ $t('pages.plugins.extra.sourceUrl', { url: p.url }) }}
             </div>
 
-            <div
-              class="mt-2 text-xs text-gray-400 font-mono truncate"
-              :title="p.sha256"
-            >
-              SHA256 {{ String(p.sha256 || "").slice(0, 16) }}…
+            <div class="mt-2 text-xs text-gray-400 font-mono truncate" :title="p.sha256">
+              SHA256 {{ String(p.sha256 || '').slice(0, 16) }}…
             </div>
 
-            <div
-              class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5 flex-wrap"
-            >
-              <el-button size="small" type="primary" @click="openDeliver(p)"
-                >分发到设备</el-button
-              >
-              <el-button
-                v-if="p.marketId"
-                size="small"
-                text
-                :loading="updatingId === p._id"
-                @click="updatePlugin(p)"
-                >更新到最新版</el-button
-              >
-              <el-button size="small" text @click="openRename(p)"
-                >改名</el-button
-              >
-              <el-button
-                size="small"
-                text
-                type="danger"
-                @click="removePlugin(p)"
-                >删除</el-button
-              >
+            <div class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5 flex-wrap">
+              <el-button size="small" type="primary" @click="openDeliver(p)">{{ $t('pages.plugins.extra.deliverToDevices') }}</el-button>
+              <el-button v-if="p.marketId" size="small" text :loading="updatingId === p._id" @click="updatePlugin(p)">{{ $t('pages.plugins.extra.updateToLatest') }}</el-button>
+              <el-button size="small" text @click="openRename(p)">{{ $t('pages.plugins.extra.rename') }}</el-button>
+              <el-button size="small" text type="danger" @click="removePlugin(p)">{{ $t('components.resourceeditor.delete') }}</el-button>
             </div>
           </el-card>
         </div>
-        <el-empty
-          v-else
-          :image-size="100"
-          description="插件库还是空的：从市场导入、填直链，或上传 .cipx"
-        />
+        <el-empty v-else :image-size="100" :description="$t('pages.plugins.emptyPluginLibrary')" />
       </div>
     </div>
 
@@ -245,40 +140,28 @@
     <div v-else-if="tab === 'profile'">
       <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
         <p class="text-sm text-gray-500">
-          配置组声明「这些班级应该装哪些插件」。对账时只补发客户端缺的那些，已装的不重复下发。
+          {{ $t('pages.plugins.extra.profileIntro') }}
         </p>
         <el-button type="primary" @click="openProfileEditor()">
-          <el-icon class="mr-1"><Plus /></el-icon>新建配置组
+          <el-icon class="mr-1"><Plus /></el-icon>{{ $t('pages.plugins.extra.newProfile') }}
         </el-button>
       </div>
 
       <div v-loading="profileLoading" class="min-h-40">
-        <div
-          v-if="profiles.length"
-          class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-        >
-          <el-card
-            v-for="g in profiles"
-            :key="g._id"
-            shadow="hover"
-            class="plugin-card"
-          >
+        <div v-if="profiles.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <el-card v-for="g in profiles" :key="g._id" shadow="hover" class="plugin-card">
             <div class="flex items-start gap-3">
               <div class="plugin-icon">
                 <el-icon :size="20"><Collection /></el-icon>
               </div>
               <div class="flex-1 min-w-0">
                 <div class="font-semibold truncate">{{ g.name }}</div>
-                <div class="text-xs text-gray-400 truncate">
-                  {{ g.description || "未填写说明" }}
-                </div>
+                <div class="text-xs text-gray-400 truncate">{{ g.description || $t('pages.plugins.noDescription') }}</div>
               </div>
             </div>
 
             <div class="mt-3">
-              <div class="text-xs text-gray-400 mb-1">
-                期望插件（{{ g.plugins.length }}）
-              </div>
+              <div class="text-xs text-gray-400 mb-1">{{ $t('pages.plugins.extra.expectedPluginsWithCount', { count: g.plugins.length }) }}</div>
               <div class="flex flex-wrap gap-1">
                 <el-tag
                   v-for="p in g.plugins"
@@ -287,18 +170,14 @@
                   :type="p.exists ? 'primary' : 'danger'"
                   effect="plain"
                 >
-                  {{ p.exists ? p.name : "插件已删除" }}
+                  {{ p.exists ? p.name : $t('pages.plugins.pluginDeleted') }}
                 </el-tag>
-                <span v-if="!g.plugins.length" class="text-xs text-gray-400"
-                  >未选择插件</span
-                >
+                <span v-if="!g.plugins.length" class="text-xs text-gray-400">{{ $t('pages.plugins.extra.noPluginsSelected') }}</span>
               </div>
             </div>
 
             <div class="mt-2">
-              <div class="text-xs text-gray-400 mb-1">
-                绑定班级（{{ g.classes.length }}）
-              </div>
+              <div class="text-xs text-gray-400 mb-1">{{ $t('pages.plugins.extra.boundClassesWithCount', { count: g.classes.length }) }}</div>
               <div class="flex flex-wrap gap-1">
                 <el-tag
                   v-for="c in g.classes"
@@ -307,17 +186,13 @@
                   :type="c.identity ? 'success' : 'danger'"
                   effect="plain"
                 >
-                  {{ c.identity ? c.name || c.identity : "班级已删除" }}
+                  {{ c.identity ? (c.name || c.identity) : $t('pages.plugins.classDeleted') }}
                 </el-tag>
-                <span v-if="!g.classes.length" class="text-xs text-gray-400"
-                  >未绑定班级</span
-                >
+                <span v-if="!g.classes.length" class="text-xs text-gray-400">{{ $t('pages.plugins.extra.noClassesBound') }}</span>
               </div>
             </div>
 
-            <div
-              class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5"
-            >
+            <div class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700 flex items-center gap-1.5">
               <el-button
                 size="small"
                 type="primary"
@@ -325,26 +200,14 @@
                 :disabled="!g.plugins.length || !g.classes.length"
                 @click="applyProfile(g)"
               >
-                对账下发
+                {{ $t('pages.plugins.extra.reconcileDispatch') }}
               </el-button>
-              <el-button size="small" text @click="openProfileEditor(g)"
-                >编辑</el-button
-              >
-              <el-button
-                size="small"
-                text
-                type="danger"
-                @click="removeProfile(g)"
-                >删除</el-button
-              >
+              <el-button size="small" text @click="openProfileEditor(g)">{{ $t('components.resourcelist.edit') }}</el-button>
+              <el-button size="small" text type="danger" @click="removeProfile(g)">{{ $t('components.resourceeditor.delete') }}</el-button>
             </div>
           </el-card>
         </div>
-        <el-empty
-          v-else
-          :image-size="100"
-          description="还没有配置组，建一个来声明班级应装哪些插件"
-        />
+        <el-empty v-else :image-size="100" :description="$t('pages.plugins.noConfigGroups')" />
       </div>
     </div>
 
@@ -352,249 +215,156 @@
     <div v-else>
       <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
         <p class="text-sm text-gray-500 leading-relaxed">
-          期望 = 设备所属班级绑定的配置组插件并集。设备侧数据由命令 104
-          采集，可能过期，点右侧刷新。
-          <span class="text-gray-400">（只能比插件 id，比不了版本）</span>
+          {{ $t('pages.plugins.extra.complianceIntro') }}
+          <span class="text-gray-400">{{ $t('pages.plugins.extra.complianceHint') }}</span>
         </p>
         <el-button :loading="refreshing" @click="refreshAllDevices">
-          <el-icon class="mr-1"><Refresh /></el-icon>刷新在线设备
+          <el-icon class="mr-1"><Refresh /></el-icon>{{ $t('pages.plugins.extra.refreshOnlineDevices') }}
         </el-button>
       </div>
 
-      <div
-        v-if="compliance"
-        class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4"
-      >
+      <div v-if="compliance" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
         <div class="report-stat">
           <div class="report-stat-num">{{ compliance.summary.devices }}</div>
-          <div class="report-stat-label">设备</div>
+          <div class="report-stat-label">{{ $t('dashboard.cards.devices') }}</div>
         </div>
         <div class="report-stat">
           <div class="report-stat-num">{{ compliance.summary.online }}</div>
-          <div class="report-stat-label">在线</div>
+          <div class="report-stat-label">{{ $t('dashboard.online') }}</div>
         </div>
         <div class="report-stat">
           <div class="report-stat-num">{{ compliance.summary.ok }}</div>
-          <div class="report-stat-label">已齐</div>
+          <div class="report-stat-label">{{ $t('pages.plugins.allUpToDate') }}</div>
         </div>
         <div class="report-stat">
           <div class="report-stat-num">{{ compliance.summary.missing }}</div>
-          <div class="report-stat-label">缺插件</div>
+          <div class="report-stat-label">{{ $t('pages.plugins.missingPlugins') }}</div>
         </div>
         <div class="report-stat">
-          <div class="report-stat-num">
-            {{ compliance.summary.noBootstrap }}
-          </div>
-          <div class="report-stat-label">缺引导插件</div>
+          <div class="report-stat-num">{{ compliance.summary.noBootstrap }}</div>
+          <div class="report-stat-label">{{ $t('pages.plugins.missingBootstrapPlugin') }}</div>
         </div>
         <div class="report-stat">
-          <div class="report-stat-num">
-            {{ compliance.summary.uncollected }}
-          </div>
-          <div class="report-stat-label">未采集</div>
+          <div class="report-stat-num">{{ compliance.summary.uncollected }}</div>
+          <div class="report-stat-label">{{ $t('pages.devices.notCollected') }}</div>
         </div>
       </div>
 
       <div v-loading="complianceLoading" class="min-h-40 space-y-3">
-        <div
-          v-for="d in compliance?.devices || []"
-          :key="d.cuid"
-          class="report-device"
-        >
+        <div v-for="d in compliance?.devices || []" :key="d.cuid" class="report-device">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-sm font-medium truncate">{{
-                d.className || d.identity || d.cuid
-              }}</span>
-              <el-tag v-if="!d.online" size="small" type="info" effect="plain"
-                >离线</el-tag
-              >
+              <span class="text-sm font-medium truncate">{{ d.className || d.identity || d.cuid }}</span>
+              <el-tag v-if="!d.online" size="small" type="info" effect="plain">{{ $t('dashboard.offline') }}</el-tag>
             </div>
-            <el-tag
-              size="small"
-              :type="complianceTagType(d.status)"
-              effect="plain"
-            >
+            <el-tag size="small" :type="complianceTagType(d.status)" effect="plain">
               {{ complianceLabel(d.status) }}
             </el-tag>
           </div>
 
           <div class="text-xs text-gray-500 mt-1">
-            已装 {{ d.installedCount }} 个
-            <span v-if="d.collected">
-              · 采集于 {{ formatTime(d.pluginsUpdatedAt) }}</span
-            >
-            <span v-else> · 尚未采集</span>
-            <span v-if="d.profiles.length">
-              · 配置组：{{
-                d.profiles.map((p: any) => p.name).join("、")
-              }}</span
-            >
+            {{ $t('pages.plugins.extra.installedCountMessage', { count: d.installedCount }) }}
+            <span v-if="d.collected">{{ $t('pages.plugins.extra.collectedAtTime', { time: formatTime(d.pluginsUpdatedAt) }) }}</span>
+            <span v-else>{{ $t('pages.plugins.extra.notCollectedYetFull') }}</span>
+            <span v-if="d.profiles.length">{{ $t('pages.plugins.extra.profilesList', { names: d.profiles.map((p: any) => p.name).join('、') }) }}</span>
           </div>
 
           <div v-if="d.missing.length" class="text-xs mt-1">
-            <span class="text-red-500">缺少：</span
-            >{{ d.missing.map(pluginLabel).join("、") }}
+            <span class="text-red-500">{{ $t('pages.plugins.extra.missingList', { names: d.missing.map(pluginLabel).join('、') }) }}</span>
           </div>
           <div
             v-if="d.extra.length"
             class="text-xs text-gray-400 mt-1 truncate"
             :title="d.extra.map(pluginLabel).join('、')"
           >
-            未纳管（手工装的）：{{ d.extra.map(pluginLabel).join("、") }}
+            {{ $t('pages.plugins.extra.unmanagedList', { names: d.extra.map(pluginLabel).join('、') }) }}
           </div>
         </div>
         <el-empty
           v-if="!compliance?.devices?.length"
           :image-size="100"
-          description="没有设备，或设备所属班级还没有 identity"
+          :description="$t('pages.plugins.noDevicesOrIdentity')"
         />
       </div>
     </div>
 
     <!-- 改名 -->
-    <ResponsiveDrawer v-model:open="renameVisible" title="重命名插件">
+    <ResponsiveDrawer v-model:open="renameVisible" :title="$t('pages.plugins.renamePlugin')">
       <div class="py-2 space-y-3">
         <div>
-          <div class="text-sm mb-1.5">显示名称</div>
+          <div class="text-sm mb-1.5">{{ $t('pages.plugins.extra.displayName') }}</div>
           <el-input v-model="renameForm.name" maxlength="60" />
           <div class="text-xs text-gray-400 mt-1 leading-relaxed">
-            只改平台里显示的名字，不影响客户端——插件身份是包内 manifest 的
-            <code>{{ renameForm.pluginId || "(未识别)" }}</code
-            >，不随改名变化。
+            {{ $t('pages.plugins.extra.renameHint1') }}
+            <code>{{ renameForm.pluginId || $t('pages.plugins.unrecognized') }}</code>{{ $t('pages.plugins.extra.renameHint2') }}
           </div>
         </div>
       </div>
       <template #footer>
-        <el-button @click="renameVisible = false">取消</el-button>
-        <el-button type="primary" :loading="renaming" @click="saveRename"
-          >保存</el-button
-        >
+        <el-button @click="renameVisible = false">{{ $t('reauth.cancel') }}</el-button>
+        <el-button type="primary" :loading="renaming" @click="saveRename">{{ $t('pages.subaccounts.save') }}</el-button>
       </template>
     </ResponsiveDrawer>
 
     <!-- 从 URL 添加插件 -->
-    <ResponsiveDrawer v-model:open="showFromUrl" title="从 URL 添加插件">
+    <ResponsiveDrawer v-model:open="showFromUrl" :title="$t('pages.plugins.addPluginFromUrl')">
       <div class="py-2 space-y-4">
         <div>
-          <el-alert class="mb-2" type="error" :closable="false">
-            <template #title
-              ><span class="text-lg font-medium"
-                >切莫安装来源不明的插件 保护自己班的白板安全</span
-              ></template
-            >
-            <div class="text-md">
-              莫宁岛的URL直链插件安装功能只会校验插件的元数据是否正确，并不会检查插件的安全性，元数据无误后会直接入库并跟随插件组下发到各个设备。<br />
-              因此，一旦安装了不明来源的插件，<span class="font-bold"
-                >我们是无法保证插件的安全性的！</span
-              >其他来源的插件的安全性难以保证，存在远程代码执行的风险，甚至可能自身就包含病毒，感染配置组内所有交互式白板，<span
-                class="font-bold"
-                >轻则影响正常教学秩序，重则导致全年级甚至全校无法正常上课！</span
-              >我们强烈建议您只从 ClassIsland 官方的插件市场下载插件。<br />
-              如果您确实需要安装其他来源的插件，请务必确认插件的安全性，并且在安装后及时检查插件的行为，确保其不会对您的设备和数据造成损害。<span
-                class="font-bold"
-                >莫宁岛、Crab Studio
-                以及运营主体不会对您安装不明来源插件所导致的后果负责！</span
-              >
-            </div>
-          </el-alert>
-          <div class="text-sm mb-1.5 mt-4">插件包直链（.cipx）</div>
-          <el-input
-            v-model="fromUrl.url"
-            placeholder="https://example.com/MyPlugin.cipx"
-          />
+          <div class="text-sm mb-1.5">{{ $t('pages.plugins.extra.pluginDirectLink') }}</div>
+          <el-input v-model="fromUrl.url" placeholder="https://example.com/MyPlugin.cipx" />
           <div class="text-xs text-gray-400 mt-1 leading-relaxed">
-            会拉取一次以读取 manifest
-            并计算校验值，随后丢弃文件——库里只登记来源地址，不占存储。
-            客户端下载时直连该地址，不经过本服务。
+            {{ $t('pages.plugins.extra.fromUrlHint') }}
           </div>
         </div>
         <div>
-          <div class="text-sm mb-1.5">
-            名称（可选，留空用包内 manifest 的名字）
-          </div>
-          <el-input v-model="fromUrl.name" placeholder="我的插件" />
+          <div class="text-sm mb-1.5">{{ $t('pages.plugins.extra.optionalName') }}</div>
+          <el-input v-model="fromUrl.name" :placeholder="$t('pages.plugins.myPlugins')" />
         </div>
       </div>
       <template #footer>
-        <el-button @click="showFromUrl = false">取消</el-button>
-        <el-button type="primary" :loading="addingFromUrl" @click="addFromUrl"
-          >添加</el-button
-        >
+        <el-button @click="showFromUrl = false">{{ $t('reauth.cancel') }}</el-button>
+        <el-button type="primary" :loading="addingFromUrl" @click="addFromUrl">{{ $t('pages.plugins.extra.add') }}</el-button>
       </template>
     </ResponsiveDrawer>
 
     <!-- 分发弹窗（单插件） -->
-    <ResponsiveDrawer
-      v-model:open="deliverVisible"
-      :title="`分发插件 · ${deliverTarget?.name || ''}`"
-    >
+    <ResponsiveDrawer v-model:open="deliverVisible" :title="`${$t('pages.plugins.extra.distributePlugin')} · ${deliverTarget?.name || ''}`">
       <div class="py-2">
-        <div class="text-sm mb-3">选择目标设备（仅在线设备可接收）：</div>
-        <el-checkbox v-model="deliverAll" class="mb-3"
-          >全部在线设备</el-checkbox
-        >
+        <div class="text-sm mb-3">{{ $t('pages.plugins.extra.selectTargetDevices') }}</div>
+        <el-checkbox v-model="deliverAll" class="mb-3">{{ $t('pages.plugins.extra.allOnlineDevices') }}</el-checkbox>
 
-        <el-checkbox-group
-          v-if="!deliverAll"
-          v-model="selectedCuis"
-          class="block space-y-1 max-h-72 overflow-y-auto"
-        >
+        <el-checkbox-group v-if="!deliverAll" v-model="selectedCuis" class="block space-y-1 max-h-72 overflow-y-auto">
           <div
             v-for="c in onlineClients"
             :key="c.cuid"
             class="flex items-center justify-between py-1.5 border-b border-neutral-100 dark:border-neutral-700 last:border-0"
           >
-            <span class="text-sm">{{
-              c.className || c.identity || c.cuid
-            }}</span>
+            <span class="text-sm">{{ c.className || c.identity || c.cuid }}</span>
             <el-checkbox :value="c.cuid" />
           </div>
-          <div
-            v-if="!onlineClients.length"
-            class="text-center text-gray-400 py-6 text-sm"
-          >
-            当前没有在线设备
-          </div>
+          <div v-if="!onlineClients.length" class="text-center text-gray-400 py-6 text-sm">{{ $t('components.notifyqrdialog.noOnlineDevice') }}</div>
         </el-checkbox-group>
       </div>
       <template #footer>
-        <el-button @click="deliverVisible = false">取消</el-button>
-        <el-button type="primary" :loading="delivering" @click="doDeliver"
-          >下发</el-button
-        >
+        <el-button @click="deliverVisible = false">{{ $t('reauth.cancel') }}</el-button>
+        <el-button type="primary" :loading="delivering" @click="doDeliver">{{ $t('pages.plugins.extra.dispatch') }}</el-button>
       </template>
     </ResponsiveDrawer>
 
     <!-- 配置组编辑 -->
-    <ResponsiveDrawer
-      v-model:open="editorVisible"
-      :title="editorForm._id ? '编辑配置组' : '新建配置组'"
-    >
+    <ResponsiveDrawer v-model:open="editorVisible" :title="editorForm._id ? $t('pages.plugins.extra.editProfile') : $t('pages.plugins.extra.newProfile')">
       <div class="py-2 space-y-4">
         <div>
-          <div class="text-sm mb-1.5">名称</div>
-          <el-input
-            v-model="editorForm.name"
-            placeholder="自定义名称1"
-            maxlength="50"
-          />
+          <div class="text-sm mb-1.5">{{ $t('components.cw2centralpanel.name') }}</div>
+          <el-input v-model="editorForm.name" :placeholder="$t('pages.plugins.customName')" maxlength="50" />
         </div>
         <div>
-          <div class="text-sm mb-1.5">说明（可选）</div>
-          <el-input
-            v-model="editorForm.description"
-            type="textarea"
-            placeholder="自定义说明1"
-            :rows="2"
-            maxlength="200"
-          />
+          <div class="text-sm mb-1.5">{{ $t('pages.plugins.extra.descriptionOptional') }}</div>
+          <el-input v-model="editorForm.description" type="textarea" :placeholder="$t('pages.plugins.customDescription')" :rows="2" maxlength="200" />
         </div>
 
         <div>
-          <div class="text-sm mb-1.5">
-            期望插件（{{ editorForm.pluginIds.length }}）
-          </div>
+          <div class="text-sm mb-1.5">{{ $t('pages.plugins.extra.expectedPluginsWithCount', { count: editorForm.pluginIds.length }) }}</div>
           <el-checkbox-group
             v-if="localPlugins.length"
             v-model="editorForm.pluginIds"
@@ -609,49 +379,39 @@
               class="plugin-pick"
             >
               <span class="text-sm">{{ p.name }}</span>
-              <span class="text-xs text-gray-400 font-mono ml-2">{{
-                p.pluginId || "（未识别 id）"
-              }}</span>
+              <span class="text-xs text-gray-400 font-mono ml-2">{{ p.pluginId || $t('pages.plugins.unrecognizedId') }}</span>
             </el-checkbox>
           </el-checkbox-group>
-          <el-empty
-            v-else
-            :image-size="60"
-            description="本地插件库是空的，先去市场导入或上传 .cipx"
-          />
+          <el-empty v-else :image-size="60" :description="$t('pages.plugins.localPluginLibraryEmpty')" />
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <div class="text-sm">
-              绑定班级（{{ editorForm.classIds.length }}）
-            </div>
+            <div class="text-sm">{{ $t('pages.plugins.extra.boundClassesWithCount', { count: editorForm.classIds.length }) }}</div>
             <el-button
               v-if="editorForm.classIds.length"
               size="small"
               text
               @click="editorForm.classIds = []"
             >
-              清空
+              {{ $t('pages.plugins.extra.clear') }}
             </el-button>
           </div>
 
           <!-- 这里刻意不用 el-select：它的浮层默认 teleport 到 body，
-               而 ResponsiveDrawer（reka Dialog / vaul Drawer）是模态层，
-               会把 body 设成 pointer-events:none，浮层于是看得见点不着；
-               且浮层没有 data-dismissable-layer 祖先，会被判定为“点击外部”而关掉抽屉。
-               复选框在文档流内渲染，没有浮层，两个问题都不存在。 -->
+                而 ResponsiveDrawer（reka Dialog / vaul Drawer）是模态层，
+                会把 body 设成 pointer-events:none，浮层于是看得见点不着；
+                且浮层没有 data-dismissable-layer 祖先，会被判定为“点击外部”而关掉抽屉。
+                复选框在文档流内渲染，没有浮层，两个问题都不存在。 -->
           <el-input
             v-if="classes.length > 6"
             v-model="classSearch"
             size="small"
-            placeholder="搜索班级名称 / 标识"
+            :placeholder="$t('pages.plugins.searchClassHint')"
             clearable
             class="mb-2"
           >
-            <template #prefix
-              ><el-icon><Search /></el-icon
-            ></template>
+            <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
 
           <el-checkbox-group
@@ -666,50 +426,37 @@
               class="plugin-pick"
             >
               <span class="text-sm">{{ c.name || c.identity }}</span>
-              <span class="text-xs text-gray-400 font-mono ml-2">{{
-                c.identity || "无标识"
-              }}</span>
+              <span class="text-xs text-gray-400 font-mono ml-2">{{ c.identity || $t('pages.plugins.noIdentity') }}</span>
             </el-checkbox>
           </el-checkbox-group>
-          <el-empty v-else :image-size="50" description="没有匹配的班级" />
+          <el-empty v-else :image-size="50" :description="$t('pages.plugins.noMatchingClasses')" />
 
           <div class="text-xs text-gray-400 mt-1">
-            只有班级标识（identity）与设备一致的机器才会被纳入对账。
+            {{ $t('pages.plugins.extra.identityMatchHint') }}
           </div>
         </div>
       </div>
       <template #footer>
-        <el-button @click="editorVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingProfile" @click="saveProfile"
-          >保存</el-button
-        >
+        <el-button @click="editorVisible = false">{{ $t('reauth.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingProfile" @click="saveProfile">{{ $t('pages.subaccounts.save') }}</el-button>
       </template>
     </ResponsiveDrawer>
 
     <!-- 对账结果 -->
-    <ResponsiveDrawer
-      v-model:open="reportVisible"
-      :title="`对账结果 · ${report?.profile?.name || ''}`"
-    >
+    <ResponsiveDrawer v-model:open="reportVisible" :title="`${$t('pages.plugins.extra.reconcileResult')} · ${report?.profile?.name || ''}`">
       <div class="py-2">
         <div class="grid grid-cols-3 gap-2 mb-4">
           <div class="report-stat">
-            <div class="report-stat-num">
-              {{ report?.summary?.targetDevices ?? 0 }}
-            </div>
-            <div class="report-stat-label">目标设备</div>
+            <div class="report-stat-num">{{ report?.summary?.targetDevices ?? 0 }}</div>
+            <div class="report-stat-label">{{ $t('pages.plugins.noTargetDevices') }}</div>
           </div>
           <div class="report-stat">
-            <div class="report-stat-num">
-              {{ report?.summary?.pushed ?? 0 }}
-            </div>
-            <div class="report-stat-label">已补发</div>
+            <div class="report-stat-num">{{ report?.summary?.pushed ?? 0 }}</div>
+            <div class="report-stat-label">{{ $t('pages.plugins.resent') }}</div>
           </div>
           <div class="report-stat">
-            <div class="report-stat-num">
-              {{ report?.summary?.noBootstrap ?? 0 }}
-            </div>
-            <div class="report-stat-label">缺引导插件</div>
+            <div class="report-stat-num">{{ report?.summary?.noBootstrap ?? 0 }}</div>
+            <div class="report-stat-label">{{ $t('pages.plugins.missingBootstrapPlugin') }}</div>
           </div>
         </div>
 
@@ -719,8 +466,8 @@
           :closable="false"
           show-icon
           class="mb-3"
-          title="有设备还没装引导插件"
-          description="这些机器收不到分发指令，请先按上方地址手动安装一次引导插件。"
+          :title="$t('pages.plugins.bootstrapPluginMissing')"
+          :description="$t('pages.plugins.installBootstrapManually')"
         />
         <el-alert
           v-if="report?.summary?.unknownPlugins?.length"
@@ -728,66 +475,50 @@
           :closable="false"
           show-icon
           class="mb-3"
-          :title="`有 ${report.summary.unknownPlugins.length} 个插件没识别出 id，已跳过`"
+          :title="$t('pages.plugins.extra.unknownPluginsMessage', { count: report.summary.unknownPlugins.length })"
           :description="report.summary.unknownPlugins.join('、')"
         />
 
         <div v-if="report?.devices?.length" class="space-y-2">
-          <div v-for="d in report.devices" :key="d.cuid" class="report-device">
+          <div
+            v-for="d in report.devices"
+            :key="d.cuid"
+            class="report-device"
+          >
             <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-medium truncate">{{
-                d.className || d.identity || d.cuid
-              }}</span>
-              <el-tag
-                size="small"
-                :type="statusType(d.status)"
-                effect="plain"
-                >{{ statusText(d.status) }}</el-tag
-              >
+              <span class="text-sm font-medium truncate">{{ d.className || d.identity || d.cuid }}</span>
+              <el-tag size="small" :type="statusType(d.status)" effect="plain">{{ statusText(d.status) }}</el-tag>
             </div>
             <div class="text-xs text-gray-500 mt-1">{{ d.message }}</div>
             <div v-if="d.missing?.length" class="text-xs text-gray-400 mt-1">
-              本次补发：{{ d.missing.join("、") }}
+              {{ $t('pages.plugins.extra.resentThisTimeList', { names: d.missing.join('、') }) }}
             </div>
-            <div
-              v-if="d.installedCount !== null && d.installedCount !== undefined"
-              class="text-xs text-gray-400 mt-1"
-            >
-              设备已装 {{ d.installedCount }} 个插件
+            <div v-if="d.installedCount !== null && d.installedCount !== undefined" class="text-xs text-gray-400 mt-1">
+              {{ $t('pages.plugins.extra.deviceInstalledMessage', { count: d.installedCount }) }}
             </div>
           </div>
         </div>
-        <el-empty v-else :image-size="80" description="没有目标设备" />
+        <el-empty v-else :image-size="80" :description="$t('pages.plugins.noTargetDevices')" />
 
-        <div
-          v-if="report?.baseUrl"
-          class="text-xs text-gray-400 mt-4 break-all"
-        >
-          插件下载地址前缀：{{ report.baseUrl }}/api/v1/ci/plugin/…
+        <div v-if="report?.baseUrl" class="text-xs text-gray-400 mt-4 break-all">
+          {{ $t('pages.plugins.extra.downloadPrefixUrl', { url: report.baseUrl }) }}
         </div>
       </div>
       <template #footer>
-        <el-button @click="reportVisible = false">关闭</el-button>
-        <el-button type="primary" @click="refreshAll">刷新</el-button>
+        <el-button @click="reportVisible = false">{{ $t('components.notifyqrdialog.extra.close') }}</el-button>
+        <el-button type="primary" @click="refreshAll">{{ $t('pages.security.extra.refresh') }}</el-button>
       </template>
     </ResponsiveDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  Search,
-  Upload,
-  Grid,
-  Plus,
-  Collection,
-  MagicStick,
-  Link,
-  Refresh,
-} from "@element-plus/icons-vue";
+import { Search, Upload, Grid, Plus, Collection, MagicStick, Link, Refresh } from "@element-plus/icons-vue";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 
 definePageMeta({ title: "插件管理", protected: true });
+
+const { t } = useI18n();
 
 const tab = ref<"market" | "local" | "profile" | "compliance">("market");
 
@@ -816,9 +547,7 @@ const bootstrapForm = reactive({ url: "", isDefault: true });
 
 async function fetchBootstrap() {
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/bootstrap", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/bootstrap", { headers: auth() });
     bootstrapForm.url = res.data?.url || "";
     bootstrapForm.isDefault = !!res.data?.isDefault;
   } catch {
@@ -829,9 +558,9 @@ async function fetchBootstrap() {
 async function copyBootstrap() {
   try {
     await navigator.clipboard.writeText(bootstrapForm.url);
-    ElMessage.success("已复制引导插件地址");
+    ElMessage.success(t('composables.usebootstrapplugin.bootstrapUrlCopied'));
   } catch {
-    ElMessage.error("复制失败");
+    ElMessage.error(t('components.cw2centralpanel.copyFailed'));
   }
 }
 
@@ -860,12 +589,10 @@ const filteredMarket = computed(() => {
 async function fetchMarket() {
   marketLoading.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/market", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/market", { headers: auth() });
     marketPlugins.value = res.data || [];
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "获取插件市场失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.fetchMarketFailed'));
   } finally {
     marketLoading.value = false;
   }
@@ -879,10 +606,10 @@ async function importFromMarket(p: any) {
       headers: auth(),
       body: { pluginId: p.id },
     });
-    ElMessage.success(`已导入「${p.name}」`);
+    ElMessage.success(t('pages.plugins.extra.importedMessage', { name: p.name }));
     await fetchLocal();
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "导入失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.extra.importFailed'));
   } finally {
     importingId.value = "";
   }
@@ -900,9 +627,7 @@ function triggerUpload() {
 async function fetchLocal() {
   localLoading.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/list", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/list", { headers: auth() });
     localPlugins.value = res.data || [];
   } catch {
     /* 静默 */
@@ -922,16 +647,12 @@ function onFileChange(e: Event) {
       await $fetch("/api/v1/console/ci/plugin/upload", {
         method: "POST",
         headers: auth(),
-        body: {
-          name: file.name.replace(/\.cipx$/i, ""),
-          fileName: file.name,
-          fileBase64: base64,
-        },
+        body: { name: file.name.replace(/\.cipx$/i, ""), fileName: file.name, fileBase64: base64 },
       });
-      ElMessage.success("上传成功");
+      ElMessage.success(t('pages.plugins.uploadSucceeded'));
       await fetchLocal();
     } catch (err: any) {
-      ElMessage.error(err?.response?._data?.msg || "上传失败");
+      ElMessage.error(err?.response?._data?.msg || t('pages.plugins.uploadFailed'));
     } finally {
       input.value = "";
     }
@@ -942,42 +663,30 @@ function onFileChange(e: Event) {
 /** 删除插件；若仍被配置组引用，后端返回 409，这里列出来让用户确认强制删除 */
 async function removePlugin(p: any) {
   try {
-    await $fetch(`/api/v1/console/ci/plugin/${p._id}`, {
-      method: "DELETE",
-      headers: auth(),
-    });
+    await $fetch(`/api/v1/console/ci/plugin/${p._id}`, { method: "DELETE", headers: auth() });
   } catch (e: any) {
     const res = e?.response;
     if (res?.status !== 409) {
-      return ElMessage.error(res?._data?.msg || "删除失败");
+      return ElMessage.error(res?._data?.msg || t('pages.plugins.extra.deleteFailed'));
     }
-    const names = (res?._data?.data?.usedBy || [])
-      .map((x: any) => x.name)
-      .join("、");
+    const names = (res?._data?.data?.usedBy || []).map((x: any) => x.name).join("、");
     try {
       await ElMessageBox.confirm(
-        `「${p.name}」正被这些配置组引用：${names}。删除后它们会缺少该插件。`,
-        "该插件正在被使用",
-        {
-          type: "warning",
-          confirmButtonText: "强制删除",
-          cancelButtonText: "取消",
-        },
+        t('pages.plugins.extra.inUseMessage', { name: p.name, groups: names }),
+        t('pages.plugins.pluginInUse'),
+        { type: "warning", confirmButtonText: t('pages.plugins.forceDelete'), cancelButtonText: t('reauth.cancel') },
       );
     } catch {
       return; // 用户取消
     }
     try {
-      await $fetch(`/api/v1/console/ci/plugin/${p._id}?force=1`, {
-        method: "DELETE",
-        headers: auth(),
-      });
+      await $fetch(`/api/v1/console/ci/plugin/${p._id}?force=1`, { method: "DELETE", headers: auth() });
     } catch (err: any) {
-      return ElMessage.error(err?.response?._data?.msg || "删除失败");
+      return ElMessage.error(err?.response?._data?.msg || t('pages.plugins.extra.deleteFailed'));
     }
   }
 
-  ElMessage.success("已删除");
+  ElMessage.success(t('components.resourceeditor.deleted'));
   await Promise.all([fetchLocal(), fetchProfiles()]);
 }
 
@@ -995,7 +704,7 @@ function openRename(p: any) {
 
 async function saveRename() {
   const name = renameForm.name.trim();
-  if (!name) return ElMessage.warning("名称不能为空");
+  if (!name) return ElMessage.warning(t('composables.useciresource.nameRequired'));
   renaming.value = true;
   try {
     await $fetch(`/api/v1/console/ci/plugin/${renameForm._id}/rename`, {
@@ -1003,11 +712,11 @@ async function saveRename() {
       headers: auth(),
       body: { name },
     });
-    ElMessage.success("已改名");
+    ElMessage.success(t('pages.plugins.renamed'));
     renameVisible.value = false;
     await Promise.all([fetchLocal(), fetchProfiles()]);
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "改名失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.renameFailed'));
   } finally {
     renaming.value = false;
   }
@@ -1024,10 +733,10 @@ async function updatePlugin(p: any) {
       method: "POST",
       headers: auth(),
     });
-    ElMessage.success(`已更新到 v${res.data?.version || "?"}`);
+    ElMessage.success(t('pages.plugins.extra.updatedTo', { version: res.data?.version || "?" }));
     await Promise.all([fetchLocal(), fetchProfiles()]);
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "更新失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.updateFailed'));
   } finally {
     updatingId.value = "";
   }
@@ -1048,24 +757,17 @@ async function checkUpdates() {
     if (d.updatable) {
       const lines = (d.items || [])
         .filter((i: any) => i.outdated)
-        .map(
-          (i: any) =>
-            `${i.name}：${i.currentVersion || "?"} → ${i.latestVersion}`,
-        )
+        .map((i: any) => `${i.name}：${i.currentVersion || "?"} → ${i.latestVersion}`)
         .join("\n");
-      ElMessageBox.alert(
-        lines,
-        `有 ${d.updatable} 个插件可以更新（在卡片上点「更新到最新版」）`,
-        {
-          type: "info",
-          customStyle: { whiteSpace: "pre-line" },
-        },
-      );
+      ElMessageBox.alert(lines, t('pages.plugins.extra.updatableMessage', { count: d.updatable }), {
+        type: "info",
+        customStyle: { whiteSpace: "pre-line" },
+      });
     } else {
-      ElMessage.success("市场来源的插件都是最新版");
+      ElMessage.success(t('pages.plugins.marketPluginsUpToDate'));
     }
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "检查更新失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.checkUpdatesFailed'));
   } finally {
     checkingUpdates.value = false;
   }
@@ -1077,23 +779,20 @@ const deduping = ref(false);
 async function dedupePlugins() {
   deduping.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/dedupe", {
-      method: "POST",
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/dedupe", { method: "POST", headers: auth() });
     const d = res.data || {};
     if (!d.removed?.length) {
-      ElMessage.success("没有重复条目");
+      ElMessage.success(t('pages.plugins.noDuplicates'));
       return;
     }
     await ElMessageBox.alert(
       d.removed.map((r: any) => `${r.name}（${r.pluginId}）`).join("\n"),
-      `已删除 ${d.removed.length} 条重复`,
+      t('pages.plugins.extra.deletedDuplicates', { count: d.removed.length }),
       { type: "success", customStyle: { whiteSpace: "pre-line" } },
     );
     await Promise.all([fetchLocal(), fetchProfiles()]);
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "清理失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.cleanupFailed'));
   } finally {
     deduping.value = false;
   }
@@ -1107,12 +806,10 @@ const refreshing = ref(false);
 async function fetchCompliance() {
   complianceLoading.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/compliance", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/compliance", { headers: auth() });
     compliance.value = res.data;
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "获取部署状态失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.fetchDeploymentStatusFailed'));
   } finally {
     complianceLoading.value = false;
   }
@@ -1121,15 +818,12 @@ async function fetchCompliance() {
 async function refreshAllDevices() {
   refreshing.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/query-all", {
-      method: "POST",
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/query-all", { method: "POST", headers: auth() });
     const d = res.data || {};
-    ElMessage.success(`已刷新 ${d.refreshed ?? 0}/${d.online ?? 0} 台在线设备`);
+    ElMessage.success(t('pages.plugins.extra.refreshed', { refreshed: d.refreshed ?? 0, online: d.online ?? 0 }));
     await fetchCompliance();
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "刷新失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.refreshFailed'));
   } finally {
     refreshing.value = false;
   }
@@ -1142,21 +836,17 @@ function pluginLabel(id: string): string {
 
 function complianceLabel(s: string): string {
   return (
-    (
-      {
-        ok: "已齐",
-        missing: "缺插件",
-        "no-bootstrap": "缺引导插件",
-        "no-expectation": "未绑定配置组",
-        unknown: "未采集",
-      } as Record<string, string>
-    )[s] || s
-  );
+    {
+      ok: t('pages.plugins.allUpToDate'),
+      missing: t('pages.plugins.missingPlugins'),
+      "no-bootstrap": t('pages.plugins.missingBootstrapPlugin'),
+      "no-expectation": t('pages.plugins.noConfigGroupBound'),
+      unknown: t('pages.devices.notCollected'),
+    } as Record<string, string>
+  )[s] || s;
 }
 
-function complianceTagType(
-  s: string,
-): "success" | "warning" | "danger" | "info" {
+function complianceTagType(s: string): "success" | "warning" | "danger" | "info" {
   if (s === "ok") return "success";
   if (s === "missing") return "danger";
   if (s === "no-bootstrap") return "warning";
@@ -1172,10 +862,10 @@ function formatTime(t: string | null): string {
 
 /** 来源标识：市场 / 直链（不占存储）/ 本机托管（上传） */
 function sourceLabel(p: any): string {
-  if (p.source === "market") return "市场";
-  if (p.source === "upload") return "本机托管";
-  if (p.source === "url") return "直链";
-  return p.storedName ? "本机托管" : "直链";
+  if (p.source === "market") return t('pages.plugins.market');
+  if (p.source === "upload") return t('pages.plugins.localHosted');
+  if (p.source === "url") return t('pages.plugins.directLink');
+  return p.storedName ? t('pages.plugins.localHosted') : t('pages.plugins.directLink');
 }
 
 // ── 从 URL 添加 ──
@@ -1185,8 +875,7 @@ const fromUrl = reactive({ url: "", name: "" });
 
 async function addFromUrl() {
   const u = fromUrl.url.trim();
-  if (!/^https?:\/\//i.test(u))
-    return ElMessage.warning("请填写以 http:// 或 https:// 开头的地址");
+  if (!/^https?:\/\//i.test(u)) return ElMessage.warning(t('pages.plugins.enterHttpUrl'));
   addingFromUrl.value = true;
   try {
     await $fetch("/api/v1/console/ci/plugin/from-url", {
@@ -1194,13 +883,13 @@ async function addFromUrl() {
       headers: auth(),
       body: { url: u, name: fromUrl.name.trim() },
     });
-    ElMessage.success("已添加");
+    ElMessage.success(t('pages.plugins.added'));
     showFromUrl.value = false;
     fromUrl.url = "";
     fromUrl.name = "";
     await fetchLocal();
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "添加失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.addFailed'));
   } finally {
     addingFromUrl.value = false;
   }
@@ -1220,9 +909,7 @@ async function openDeliver(p: any) {
   selectedCuis.value = [];
   deliverVisible.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/clients", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/clients", { headers: auth() });
     onlineClients.value = (res.data || []).filter((c: any) => c.online);
   } catch {
     onlineClients.value = [];
@@ -1236,34 +923,25 @@ async function doDeliver() {
       const res: any = await $fetch("/api/v1/console/ci/plugin/deliver", {
         method: "POST",
         headers: auth(),
-        body: {
-          pluginId: deliverTarget.value._id,
-          all: true,
-          baseUrl: publicBase(),
-        },
+        body: { pluginId: deliverTarget.value._id, all: true, baseUrl: publicBase() },
       });
-      ElMessage.success(`已下发（${res.data?.sent ?? 0} 台）`);
+      ElMessage.success(t('pages.plugins.extra.dispatched', { count: res.data?.sent ?? 0 }));
     } else {
-      if (!selectedCuis.value.length)
-        return ElMessage.warning("请选择至少一台设备");
+      if (!selectedCuis.value.length) return ElMessage.warning(t('pages.plugins.selectAtLeastOneDevice'));
       let sent = 0;
       for (const cuid of selectedCuis.value) {
         const res: any = await $fetch("/api/v1/console/ci/plugin/deliver", {
           method: "POST",
           headers: auth(),
-          body: {
-            pluginId: deliverTarget.value._id,
-            cuid,
-            baseUrl: publicBase(),
-          },
+          body: { pluginId: deliverTarget.value._id, cuid, baseUrl: publicBase() },
         });
         sent += res.data?.sent ?? 0;
       }
-      ElMessage.success(`已下发（${sent} 台）`);
+      ElMessage.success(t('pages.plugins.extra.dispatched', { count: sent }));
     }
     deliverVisible.value = false;
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "下发失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.extra.dispatchFailed'));
   } finally {
     delivering.value = false;
   }
@@ -1276,13 +954,7 @@ const classes = ref<any[]>([]);
 
 const editorVisible = ref(false);
 const savingProfile = ref(false);
-const editorForm = reactive({
-  _id: "",
-  name: "",
-  description: "",
-  pluginIds: [] as string[],
-  classIds: [] as string[],
-});
+const editorForm = reactive({ _id: "", name: "", description: "", pluginIds: [] as string[], classIds: [] as string[] });
 const classSearch = ref("");
 
 /** 班级较多时提供本地筛选（替代 el-select 的 filterable，见模板里的说明） */
@@ -1291,12 +963,8 @@ const filteredClasses = computed(() => {
   if (!q) return classes.value;
   return classes.value.filter(
     (c: any) =>
-      String(c.name || "")
-        .toLowerCase()
-        .includes(q) ||
-      String(c.identity || "")
-        .toLowerCase()
-        .includes(q),
+      String(c.name || "").toLowerCase().includes(q) ||
+      String(c.identity || "").toLowerCase().includes(q),
   );
 });
 
@@ -1307,12 +975,10 @@ const report = ref<any>(null);
 async function fetchProfiles() {
   profileLoading.value = true;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/plugin/profile/list", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/plugin/profile/list", { headers: auth() });
     profiles.value = res.data || [];
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "获取配置组失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.fetchConfigGroupsFailed'));
   } finally {
     profileLoading.value = false;
   }
@@ -1321,9 +987,7 @@ async function fetchProfiles() {
 async function fetchClasses() {
   if (classes.value.length) return;
   try {
-    const res: any = await $fetch("/api/v1/console/ci/class/list", {
-      headers: auth(),
-    });
+    const res: any = await $fetch("/api/v1/console/ci/class/list", { headers: auth() });
     classes.value = res.data || [];
   } catch {
     classes.value = [];
@@ -1336,17 +1000,13 @@ async function openProfileEditor(g?: any) {
   editorForm._id = g?._id || "";
   editorForm.name = g?.name || "";
   editorForm.description = g?.description || "";
-  editorForm.pluginIds = (g?.plugins || [])
-    .filter((p: any) => p.exists)
-    .map((p: any) => p._id);
-  editorForm.classIds = (g?.classes || [])
-    .filter((c: any) => c.identity)
-    .map((c: any) => c._id);
+  editorForm.pluginIds = (g?.plugins || []).filter((p: any) => p.exists).map((p: any) => p._id);
+  editorForm.classIds = (g?.classes || []).filter((c: any) => c.identity).map((c: any) => c._id);
   editorVisible.value = true;
 }
 
 async function saveProfile() {
-  if (!editorForm.name.trim()) return ElMessage.warning("请填写配置组名称");
+  if (!editorForm.name.trim()) return ElMessage.warning(t('pages.plugins.enterConfigGroupName'));
   savingProfile.value = true;
   try {
     await $fetch("/api/v1/console/ci/plugin/profile", {
@@ -1360,11 +1020,11 @@ async function saveProfile() {
         classIds: editorForm.classIds,
       },
     });
-    ElMessage.success("已保存");
+    ElMessage.success(t('components.resourceeditor.saved'));
     editorVisible.value = false;
     await fetchProfiles();
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "保存失败");
+    ElMessage.error(e?.response?._data?.msg || t('components.resourceeditor.saveFailed'));
   } finally {
     savingProfile.value = false;
   }
@@ -1372,38 +1032,31 @@ async function saveProfile() {
 
 async function removeProfile(g: any) {
   try {
-    await $fetch(`/api/v1/console/ci/plugin/profile/${g._id}`, {
-      method: "DELETE",
-      headers: auth(),
-    });
-    ElMessage.success("已删除");
+    await $fetch(`/api/v1/console/ci/plugin/profile/${g._id}`, { method: "DELETE", headers: auth() });
+    ElMessage.success(t('components.resourceeditor.deleted'));
     await fetchProfiles();
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "删除失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.extra.deleteFailed'));
   }
 }
 
 async function applyProfile(g: any) {
   applyingId.value = g._id;
   try {
-    const res: any = await $fetch(
-      `/api/v1/console/ci/plugin/profile/${g._id}/apply`,
-      {
-        method: "POST",
-        headers: auth(),
-        body: { baseUrl: publicBase() },
-      },
-    );
+    const res: any = await $fetch(`/api/v1/console/ci/plugin/profile/${g._id}/apply`, {
+      method: "POST",
+      headers: auth(),
+      body: { baseUrl: publicBase() },
+    });
     report.value = res.data;
     reportVisible.value = true;
     const s = res.data?.summary || {};
-    if (s.pushed) ElMessage.success(`已补发 ${s.pushed} 台设备`);
-    else if (s.noBootstrap)
-      ElMessage.warning(`${s.noBootstrap} 台设备还没装引导插件`);
-    else if (s.offline || s.noResponse) ElMessage.warning("目标设备当前不可达");
-    else ElMessage.success("所有目标设备都已是最新");
+    if (s.pushed) ElMessage.success(t('pages.plugins.extra.resent', { count: s.pushed }));
+    else if (s.noBootstrap) ElMessage.warning(t('pages.plugins.extra.noBootstrapWarning', { count: s.noBootstrap }));
+    else if (s.offline || s.noResponse) ElMessage.warning(t('pages.plugins.targetDevicesUnreachable'));
+    else ElMessage.success(t('pages.plugins.allTargetsUpToDate'));
   } catch (e: any) {
-    ElMessage.error(e?.response?._data?.msg || "对账失败");
+    ElMessage.error(e?.response?._data?.msg || t('pages.plugins.reconcileFailed'));
   } finally {
     applyingId.value = "";
   }
@@ -1412,12 +1065,12 @@ async function applyProfile(g: any) {
 function statusText(s: string): string {
   return (
     {
-      "up-to-date": "已是最新",
-      pushed: "已补发",
-      partial: "部分补发",
-      "no-bootstrap": "缺引导插件",
-      offline: "离线",
-      "no-response": "无响应",
+      "up-to-date": t('pages.plugins.upToDate'),
+      pushed: t('pages.plugins.resent'),
+      partial: t('pages.plugins.partiallyResent'),
+      "no-bootstrap": t('pages.plugins.missingBootstrapPlugin'),
+      offline: t('dashboard.offline'),
+      "no-response": t('pages.plugins.noResponse'),
     }[s] || s
   );
 }
@@ -1432,12 +1085,7 @@ function statusType(s: string): "success" | "warning" | "danger" | "info" {
 }
 
 async function refreshAll() {
-  await Promise.all([
-    fetchLocal(),
-    fetchProfiles(),
-    fetchClasses(),
-    fetchBootstrap(),
-  ]);
+  await Promise.all([fetchLocal(), fetchProfiles(), fetchClasses(), fetchBootstrap()]);
 }
 
 onMounted(() => {
@@ -1457,9 +1105,7 @@ watch(tab, (t) => {
 <style scoped>
 .plugin-card {
   border-radius: var(--mi-radius-lg);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .plugin-card:hover {
   transform: translateY(-2px);
@@ -1496,11 +1142,7 @@ watch(tab, (t) => {
 .bootstrap-card {
   border-radius: var(--mi-radius-lg);
   border: 1px dashed var(--mi-brand-light);
-  background: linear-gradient(
-    135deg,
-    var(--mi-brand-light) 0%,
-    transparent 60%
-  );
+  background: linear-gradient(135deg, var(--mi-brand-light) 0%, transparent 60%);
 }
 .bootstrap-icon {
   width: 40px;
