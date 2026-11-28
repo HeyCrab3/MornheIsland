@@ -22,7 +22,7 @@ export default defineNuxtConfig({
         execSync("git rev-parse HEAD").toString().trim() ||
         "未知",
       RUNTIME: process.env.NODE_ENV || "production",
-      VERSION: "0.4.0",
+      VERSION: "0.4.1",
       COMMIT_DATE:
         process.env.COMMIT_DATE ||
         execSync("git show -s --format=%ci").toString().trim() ||
@@ -66,7 +66,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: "MornheIsland",
+      title: "MornheIsland 莫宁岛 - ClassIsland / Class Widgets 2 集控平台｜电子课表集控 · 插件分发 · 终端管理 · 班级管理",
       link: [
         {
           rel: "icon",

@@ -12,6 +12,18 @@
       </el-button>
     </div>
 
+    <el-alert type="error" class="mb-4">
+      <template #title
+        ><span class="font-medium"
+          >请尽量避免使用第三方所声称的“集控增强”插件</span
+        ></template
+      >
+      集控插件拥有较高的设备管理权限，可能涉及远程配置修改、资源管理及其他敏感操作。安装或启用来源不明、未经官方验证的集控插件，可能导致设备配置被未经授权地修改、数据泄露或其他安全问题。<br/>
+      为保障您的设备与数据安全，我们强烈建议您仅使用由莫宁岛官方发布或明确认可的集控插件，并通过官方渠道（莫宁岛控制台或 ClassIsland 插件市场）获取更新。<br/>
+      对于第三方集控插件及其关联服务，我们无法保证其实现方式、权限管理机制和安全性，也无法保证其与莫宁岛的兼容行为符合预期。<br/>
+      为了保障您的设备安全，<span class="font-bold">请谨慎授予远程管理权限，并在接入前确认服务端身份及其可信程度。</span>
+    </el-alert>
+
     <!-- 同机构班级升级提示（用户主动点击，不做任何自动迁移） -->
     <el-alert
       v-for="c in schoolCandidates"
@@ -22,22 +34,32 @@
       class="mb-4 school-hint"
     >
       <template #title>
-        「{{ c.orgName }}」下有 {{ c.classCount }} 个班，建议升级为学校维度聚合管理
+        「{{ c.orgName }}」下有
+        {{ c.classCount }} 个班，建议升级为学校维度聚合管理
       </template>
       <div class="text-xs leading-relaxed">
-        升级后这 {{ c.classCount }} 个班会归入同一所学校，可统一分配时间表/策略、按校批量下发插件与通知。
-        <span v-if="c.sharedResources.length">将自动带入 {{ c.sharedResources.length }} 项它们共享的资源</span>
+        升级后这
+        {{
+          c.classCount
+        }}
+        个班会归入同一所学校，可统一分配时间表/策略、按校批量下发插件与通知。
+        <span v-if="c.sharedResources.length"
+          >将自动带入 {{ c.sharedResources.length }} 项它们共享的资源</span
+        >
         <span v-if="c.devices.length">
-          、以及 {{ c.devices.length }} 台关联设备（其中 {{ c.onlineDeviceCount }} 台在线，可实时遥控）
+          、以及 {{ c.devices.length }} 台关联设备（其中
+          {{ c.onlineDeviceCount }} 台在线，可实时遥控）
         </span>
       </div>
       <div class="mt-2">
-        <el-button size="small" type="primary" @click="openUpgrade(c)">查看并升级</el-button>
+        <el-button size="small" type="primary" @click="openUpgrade(c)"
+          >查看并升级</el-button
+        >
       </div>
     </el-alert>
 
     <!-- 班级卡片网格 -->
-    <div v-loading="loading" class="min-h-40">
+    <div v-loading="loading" class="min-h-40 mt-4">
       <div
         v-if="classes.length"
         class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
@@ -79,7 +101,9 @@
               class="flex items-center justify-between text-xs text-gray-400 mb-1.5"
             >
               <span>必填资源</span>
-              <span>{{ requiredLinked(cls) }} / {{ REQUIRED_KEYS.length }}</span>
+              <span
+                >{{ requiredLinked(cls) }} / {{ REQUIRED_KEYS.length }}</span
+              >
             </div>
             <el-progress
               :percentage="(requiredLinked(cls) / REQUIRED_KEYS.length) * 100"
@@ -146,8 +170,18 @@
           <el-input v-model="form.orgName" placeholder="如 XX中学" />
         </el-form-item>
         <el-form-item label="归属学校（可选）">
-          <el-select v-model="form.schoolId" placeholder="不选 = 个人模式" clearable class="w-full">
-            <el-option v-for="s in mySchools" :key="s.id" :label="s.name" :value="s.id" />
+          <el-select
+            v-model="form.schoolId"
+            placeholder="不选 = 个人模式"
+            clearable
+            class="w-full"
+          >
+            <el-option
+              v-for="s in mySchools"
+              :key="s.id"
+              :label="s.name"
+              :value="s.id"
+            />
           </el-select>
           <div class="text-xs text-gray-400 mt-1">
             选了之后这个班就能用学校的共享时间表/课程表/策略，设备也会聚到学校里。
@@ -166,12 +200,23 @@
     </el-dialog>
 
     <!-- 升级为学校维度 -->
-    <el-dialog v-model="showUpgrade" title="升级为学校维度聚合管理" width="560px">
+    <el-dialog
+      v-model="showUpgrade"
+      title="升级为学校维度聚合管理"
+      width="560px"
+    >
       <div v-if="upgradeTarget" class="space-y-3 text-sm">
         <div>
-          <div class="text-xs text-gray-400 mb-1">将纳入以下 {{ upgradeTarget.classCount }} 个班</div>
+          <div class="text-xs text-gray-400 mb-1">
+            将纳入以下 {{ upgradeTarget.classCount }} 个班
+          </div>
           <div class="flex flex-wrap gap-1">
-            <el-tag v-for="c in upgradeTarget.classes" :key="c.id" size="small" effect="plain">
+            <el-tag
+              v-for="c in upgradeTarget.classes"
+              :key="c.id"
+              size="small"
+              effect="plain"
+            >
               {{ c.name || c.identity }}
             </el-tag>
           </div>
@@ -179,7 +224,10 @@
 
         <div>
           <div class="text-xs text-gray-400 mb-1">
-            共享资源（{{ upgradeTarget.sharedResources.length }} 项，升级后提升为学校级，同校其他班可直接选）
+            共享资源（{{
+              upgradeTarget.sharedResources.length
+            }}
+            项，升级后提升为学校级，同校其他班可直接选）
           </div>
           <div v-if="upgradeTarget.sharedResources.length" class="space-y-1">
             <div
@@ -188,15 +236,20 @@
               class="flex items-center justify-between gap-2 text-xs"
             >
               <span class="truncate">{{ r.label }} · {{ r.name }}</span>
-              <span class="text-gray-400 shrink-0">{{ r.usedByCount }} 个班在用</span>
+              <span class="text-gray-400 shrink-0"
+                >{{ r.usedByCount }} 个班在用</span
+              >
             </div>
           </div>
-          <div v-else class="text-xs text-gray-400">这几个班没有共享同一份资源。</div>
+          <div v-else class="text-xs text-gray-400">
+            这几个班没有共享同一份资源。
+          </div>
         </div>
 
         <div>
           <div class="text-xs text-gray-400 mb-1">
-            关联设备（{{ upgradeTarget.devices.length }} 台，在线 {{ upgradeTarget.onlineDeviceCount }} 台可实时遥控）
+            关联设备（{{ upgradeTarget.devices.length }} 台，在线
+            {{ upgradeTarget.onlineDeviceCount }} 台可实时遥控）
           </div>
           <div v-if="upgradeTarget.devices.length" class="space-y-1">
             <div
@@ -204,13 +257,21 @@
               :key="d.cuid"
               class="flex items-center justify-between gap-2 text-xs"
             >
-              <span class="truncate">{{ d.className || d.identity || d.cuid }}</span>
-              <el-tag size="small" :type="d.online ? 'success' : 'info'" effect="plain">
+              <span class="truncate">{{
+                d.className || d.identity || d.cuid
+              }}</span>
+              <el-tag
+                size="small"
+                :type="d.online ? 'success' : 'info'"
+                effect="plain"
+              >
                 {{ d.online ? "在线" : "离线" }}
               </el-tag>
             </div>
           </div>
-          <div v-else class="text-xs text-gray-400">这几个班还没有关联设备。</div>
+          <div v-else class="text-xs text-gray-400">
+            这几个班还没有关联设备。
+          </div>
         </div>
 
         <div>
@@ -225,12 +286,17 @@
       </div>
       <template #footer>
         <el-button @click="showUpgrade = false">取消</el-button>
-        <el-button type="primary" :loading="upgrading" @click="doUpgrade">确认升级</el-button>
+        <el-button type="primary" :loading="upgrading" @click="doUpgrade"
+          >确认升级</el-button
+        >
       </template>
     </el-dialog>
 
     <!-- 下发配置弹窗 -->
-    <ResponsiveDrawer v-model:open="showPreset" :title="`下发配置 - ${currentActiveRow.name}`">
+    <ResponsiveDrawer
+      v-model:open="showPreset"
+      :title="`下发配置 - ${currentActiveRow.name}`"
+    >
       <div class="py-2">
         <!-- 加入模式 -->
         <div class="mb-4">
@@ -240,23 +306,46 @@
             <el-radio-button value="grpc">集控服务器（gRPC）</el-radio-button>
           </el-radio-group>
           <div v-if="presetMode === 'grpc'">
-            <el-input v-model="grpcAddress" size="small" placeholder="如 http://your-host:20722">
+            <el-input
+              v-model="grpcAddress"
+              size="small"
+              placeholder="如 http://your-host:20722"
+            >
               <template #prepend>gRPC 地址</template>
             </el-input>
-            <div class="text-xs text-gray-400 mt-1">集控服务器模式支持实时通知 / 刷新数据 / 分发插件</div>
+            <div class="text-xs text-gray-400 mt-1">
+              集控服务器模式支持实时通知 / 刷新数据 / 分发插件
+            </div>
             <GrpcProxyNotice :address="grpcAddress" />
           </div>
         </div>
 
         <!-- 插件分发的前提：先手动装一次引导插件 -->
-        <el-alert v-if="bootstrapUrl && presetMode === 'grpc'" type="info" :closable="false" class="my-4">
+        <el-alert
+          v-if="bootstrapUrl && presetMode === 'grpc'"
+          type="info"
+          :closable="false"
+          class="my-4"
+        >
           <template #title>需要用平台分发插件？先给机器装引导插件</template>
           <div class="text-xs leading-relaxed">
-            ClassIsland 不支持由服务端安装插件，每台机器要先手动装一次引导插件，装好后它才收得到分发的插件。
+            ClassIsland
+            不支持由服务端安装插件，每台机器要先手动装一次引导插件，装好后它才收得到分发的插件。
             <div class="flex items-center gap-2 mt-2 flex-wrap">
-              <el-input :model-value="bootstrapUrl" size="small" readonly class="max-w-md" />
+              <el-input
+                :model-value="bootstrapUrl"
+                size="small"
+                readonly
+                class="max-w-md"
+              />
               <el-button size="small" @click="copyBootstrapUrl">复制</el-button>
-              <el-button size="small" type="primary" plain @click="openBootstrapUrl">下载</el-button>
+              <el-button
+                size="small"
+                type="primary"
+                plain
+                @click="openBootstrapUrl"
+                >下载</el-button
+              >
             </div>
           </div>
         </el-alert>
@@ -278,7 +367,9 @@
         </el-steps>
       </div>
       <template #footer>
-        <el-button type="primary" @click="doDownloadPreset">下载配置文件</el-button>
+        <el-button type="primary" @click="doDownloadPreset"
+          >下载配置文件</el-button
+        >
       </template>
     </ResponsiveDrawer>
   </div>
@@ -290,7 +381,8 @@ import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 
 definePageMeta({ title: "班级管理", protected: true });
 
-const { downloadPreset, defaultGrpcAddress, loadGrpcEndpoint, grpcEndpoint } = useManagementPreset();
+const { downloadPreset, defaultGrpcAddress, loadGrpcEndpoint, grpcEndpoint } =
+  useManagementPreset();
 const {
   url: bootstrapUrl,
   loaded: bootstrapLoaded,
