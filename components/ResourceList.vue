@@ -69,6 +69,8 @@
         <el-button type="primary" :loading="creating" @click="doCreate">确定</el-button>
       </template>
     </el-dialog>
+
+    <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
@@ -77,8 +79,29 @@ import { Plus, Notebook, Timer, Collection, Lock, Document } from "@element-plus
 
 const props = defineProps<{ collection: string; label: string }>();
 const { items, loading, fetchList, createItem, removeItem, renameItem } = useCiResource(props.collection, props.label);
-const remove = removeItem;
 const rename = renameItem;
+
+const reauthRef = ref<any>(null);
+
+/**
+ * 删除需要先过两步验证（后端 remove() 里加了 checkReauth）。
+ * 被拦时弹复核框，通过后自动重试一次 —— 用户不需要自己再点一遍删除。
+ */
+async function remove(id: string, retried = false) {
+  try {
+    await removeItem(id);
+  } catch (e: any) {
+    if (e?.needReauth && !retried) {
+      const ok = await reauthRef.value?.ask(
+        `删除${props.label}后，引用它的地方会立即失效。已经写进快照的历史数据仍可在「数据恢复」里找回。`,
+        "需要重新验证"
+      );
+      if (!ok) return;
+      return remove(id, true);
+    }
+    if (e?.needReauth) ElMessage.warning(e.msg || "需要先通过两步验证");
+  }
+}
 
 const ICONS: Record<string, any> = {
   classplan: Notebook,

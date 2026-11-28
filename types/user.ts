@@ -6,6 +6,8 @@ export interface UserData {
   /** 代登录身份（委托里的影子账号），水印与界面都要标出来 */
   delegate?: boolean;
   admin?: boolean;
+  /** 账号状态：active / frozen（只读）/ banned（封禁） */
+  account?: { status: string; reason?: string; at?: string | null };
 }
 
 // API响应接口

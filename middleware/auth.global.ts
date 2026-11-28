@@ -13,6 +13,12 @@
 let verified = false;
 let verifying: Promise<boolean> | null = null;
 
+// 账号封禁标识
+let accountSuspendedFlag = false;
+
+// 账号异常时的落地页
+const SUSPENDED_PATH = "/suspended";
+
 export default defineNuxtRouteMiddleware(async (to) => {
   if (to.meta.protected !== true) return;
 
@@ -20,6 +26,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (typeof window === "undefined") return;
 
   const toLogin = () => navigateTo(`/login?redirect=${encodeURIComponent(to.fullPath)}`);
+  const toSuspended = () => navigateTo(SUSPENDED_PATH);
+
+  // 已知账号被冻结 / 异常：不再放行任何受保护页面，直接送到 /suspended
+  if (accountSuspendedFlag && to.path !== SUSPENDED_PATH) {
+    return toSuspended();
+  }
 
   const token = localStorage.getItem("token");
   if (!token) {
@@ -36,10 +48,16 @@ export default defineNuxtRouteMiddleware(async (to) => {
       .then((res: any) => {
         // 后端当前把「未授权」以 HTTP 200 + code:401 返回
         if (!res || res.code !== 0) {
+          // 95000001 代表账号状态不正常（封禁 / 冻结）
+          if (res && res.code === 95000001) {
+            accountSuspendedFlag = true;
+            return false;
+          }
           localStorage.removeItem("token");
           return false;
         }
         verified = true;
+        accountSuspendedFlag = false;
         return true;
       })
       .catch(() => {
@@ -53,6 +71,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const ok = await verifying;
   if (!ok) {
+    // 账号异常优先走 /suspended，其余情况才回登录页
+    if (accountSuspendedFlag) {
+      return toSuspended();
+    }
     return toLogin();
   }
 });

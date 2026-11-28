@@ -234,6 +234,8 @@
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
@@ -610,7 +612,9 @@ async function doDelete() {
   askConfirm("删除确认", `确定删除「${doc.value.name}」？此操作不可撤销。`, "删除", () => doDeleteConfirmed(), true);
 }
 
-async function doDeleteConfirmed() {
+const reauthRef = ref<any>(null);
+
+async function doDeleteConfirmed(retried = false) {
   const route = useRoute();
   const id = route.params.id as string;
   try {
@@ -621,7 +625,17 @@ async function doDeleteConfirmed() {
     ElMessage.success("已删除");
     navigateTo(`/${props.collection}`);
   } catch (e: any) {
-    const msg = e?.response?._data?.msg;
+    const body = e?.response?._data || {};
+    // 删除要过两步验证：先复核，通过后自动重试一次
+    if (body?.needReauth === true && !retried) {
+      const ok = await reauthRef.value?.ask(
+        `删除${props.label}后，引用它的地方会立即失效。已写进快照的历史数据仍可在「数据恢复」里找回。`,
+        "需要重新验证"
+      );
+      if (ok) return doDeleteConfirmed(true);
+      return;
+    }
+    const msg = body?.msg;
     if (msg) ElMessageBox.alert(msg, "无法删除", { type: "warning" });
   }
 }

@@ -112,6 +112,11 @@ export const useUserStore = defineStore("user", () => {
   const userName = computed(() => user.value.userName);
   const userId = computed(() => user.value.userId);
   const isDelegate = computed(() => !!user.value.delegate);
+  // 管理员（后端 JWT 里的 admin 声明），决定「账号管理」入口是否出现
+  const isAdmin = computed(() => !!user.value.admin);
+  // 账号状态：active / frozen（只读）/ banned（封禁后本来就进不来，这里是兜底展示）
+  const accountStatus = computed(() => user.value.account?.status || "active");
+  const isFrozen = computed(() => accountStatus.value === "frozen");
 
   return {
     // 状态 - 保持向后兼容
@@ -122,6 +127,9 @@ export const useUserStore = defineStore("user", () => {
     userName,
     userId,
     isDelegate,
+    isAdmin,
+    accountStatus,
+    isFrozen,
     caps,
     capKind,
     isOwner,

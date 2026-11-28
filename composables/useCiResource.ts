@@ -40,6 +40,16 @@ export function useCiResource(collection: string, label: string) {
       ElMessage.success(`${label}已删除`);
       await fetchList();
     } catch (e: any) {
+      const body = e?.response?._data || e?.data || {};
+      // 删除属于破坏性操作，后端要求先过两步验证。这里不弹提示、直接上抛，
+      // 交给调用方（ResourceList）弹复核框后重试一次 —— 否则用户会看到
+      // 「删除失败」却不知道下一步该干什么。
+      if (body?.needReauth === true) {
+        const err: any = new Error(body?.msg || "需要先通过两步验证");
+        err.needReauth = true;
+        err.msg = body?.msg;
+        throw err;
+      }
       if (e?.response?.status === 409) {
         const msg = e?.response?._data?.msg || "该资源被班级引用，无法删除";
         ElMessageBox.alert(msg, "无法删除", { type: "warning", confirmButtonText: "知道了" });

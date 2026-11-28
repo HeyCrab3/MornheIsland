@@ -27,6 +27,26 @@ api.interceptors.response.use(
   (response) => {
     // 统一处理响应数据格式
     if (response.data.code !== 0) {
+      // 账号被封禁：后端账号状态闸门返回 95000001。
+      // 这里**不清 token** —— 清掉就变成「请先登录」，用户永远看不到 /suspended
+      // 那句解释。令牌留着也只能读到「你被封了」这一件事。
+      if (response.data.code === 95000001) {
+        if (typeof window !== 'undefined' && window.location.pathname !== '/suspended') {
+          window.location.href = '/suspended';
+        }
+        const banned: any = new Error(response.data.msg || '账号已被封禁');
+        banned.code = response.data.code;
+        banned.data = response.data;
+        throw banned;
+      }
+      // 账号被冻结：只读模式。写操作被拒时只提示，不跳转 —— 用户还能正常浏览。
+      if (response.data.code === 95000002) {
+        message.warning(response.data.msg || '账号已被冻结，当前为只读模式');
+        const frozen: any = new Error(response.data.msg || '账号已被冻结');
+        frozen.code = response.data.code;
+        frozen.data = response.data;
+        throw frozen;
+      }
       // 会话过期 / 未授权：后端当前以 HTTP 200 + code:401 返回，
       // 必须在这里（而非 error 分支）统一清 token 并跳登录。
       // 但如果本地根本没有 token（登录/二步验证/代登录这些流程中途），

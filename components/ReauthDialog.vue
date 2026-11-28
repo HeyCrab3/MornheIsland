@@ -2,77 +2,56 @@
   <el-dialog
     v-model="visible"
     :title="title"
-    width="440px"
+    width="420px"
+    align-center
     append-to-body
     modal-class="reauth-overlay"
     :close-on-click-modal="false"
+    :show-close="phase !== 'checking'"
     class="reauth-dialog"
     @closed="onClosed"
   >
-    <div class="reauth-body">
-      <p class="reauth-reason">{{ reason }}</p>
+    <p v-if="reason" class="reauth-reason">{{ reason }}</p>
 
-      <template v-if="!ready">
-        <p class="reauth-hint">正在读取你的安全设置…</p>
-      </template>
-
-      <template v-else-if="!canVerify">
-        <el-alert type="warning" :closable="false" show-icon>
-          <template #title>这一步需要重新验证身份</template>
-          你的账号还没有开启两步验证，也没有绑定通行密钥。
-          请退出后重新登录（登录后 10 分钟内可以直接通过），或在「账号安全」里先开启两步验证。
-        </el-alert>
-      </template>
-
-      <template v-else>
-        <template v-if="methods.totp">
-          <el-input
-            ref="codeInput"
-            v-model="code"
-            size="large"
-            maxlength="20"
-            placeholder="6 位动态码，或一枚恢复码"
-            autocomplete="one-time-code"
-            @keyup.enter="submitCode"
-          />
-        </template>
-
-        <div v-if="methods.totp && methods.passkey" class="reauth-or">
-          <span>或者</span>
-        </div>
-
-        <el-button
-          v-if="methods.passkey"
-          class="reauth-passkey"
-          size="large"
-          :loading="passkeyLoading"
-          @click="submitPasskey"
-        >
-          <el-icon class="mr-1"><Key /></el-icon>
-          用通行密钥验证
-        </el-button>
-
-        <p v-if="error" class="reauth-error">{{ error }}</p>
-      </template>
+    <!-- 第一步永远是「我在查你有什么验证方式」，别让用户先看到一个可能是错的输入框 -->
+    <div v-if="phase === 'checking'" class="reauth-checking">
+      <el-icon class="is-loading" :size="20"><Loading /></el-icon>
+      <span>正在查询多重验证状态…</span>
     </div>
+
+    <el-alert
+      v-else-if="phase === 'unavailable'"
+      type="warning"
+      :closable="false"
+      show-icon
+    >
+      <template #title>这个操作需要重新验证身份</template>
+      你的账号还没有开启两步验证，也没有绑定通行密钥。请退出后重新登录（登录后
+      10 分钟内可以直接通过），或先到「账号安全」里开启两步验证。
+    </el-alert>
+
+    <MfaVerifyPanel
+      v-else
+      v-model:code="code"
+      :methods="methods"
+      title="确认是你本人"
+      hint="这一步会改动账号权限，请再验证一次"
+      submit-text="确认"
+      :loading="submitting"
+      :passkey-loading="passkeyLoading"
+      :error="error"
+      @submit="submitCode"
+      @passkey="submitPasskey"
+    />
 
     <template #footer>
       <el-button @click="cancel">取消</el-button>
-      <el-button
-        v-if="canVerify && methods.totp"
-        type="primary"
-        :loading="submitting"
-        :disabled="!code.trim()"
-        @click="submitCode"
-      >
-        验证
-      </el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { Key } from "@element-plus/icons-vue";
+import { Loading } from "@element-plus/icons-vue";
 import api from "@/util/api";
 
 /**
@@ -80,14 +59,18 @@ import api from "@/util/api";
  *
  * 为什么不用 ElMessageBox.prompt：
  * 1. 它只支持一种验证方式（动态码），绑了通行密钥的人用不了；
- * 2. 它是 Element Plus 的 MessageBox，从 el-dialog 里弹出时层级会被父级遮罩盖住。
+ * 2. 它是 MessageBox，从 el-dialog 里弹出时层级会被父级遮罩盖住。
  * 这里用 el-dialog + append-to-body + 显式高 z-index，保证浮在最上层。
+ *
+ * 外观统一走 MfaVerifyPanel（与登录页、回调页同一份实现）。
  */
 
 const emit = defineEmits<{ (e: "verified"): void }>();
 
+type Phase = "checking" | "ready" | "unavailable";
+
 const visible = ref(false);
-const ready = ref(false);
+const phase = ref<Phase>("checking");
 const submitting = ref(false);
 const passkeyLoading = ref(false);
 const code = ref("");
@@ -95,9 +78,6 @@ const error = ref("");
 const reason = ref("");
 const title = ref("需要重新验证");
 const methods = reactive({ totp: false, passkey: false });
-
-const canVerify = computed(() => methods.totp || methods.passkey);
-const codeInput = ref<any>(null);
 
 let resolver: ((ok: boolean) => void) | null = null;
 
@@ -107,9 +87,9 @@ async function ask(text?: string, heading?: string): Promise<boolean> {
   title.value = heading || "需要重新验证";
   code.value = "";
   error.value = "";
-  ready.value = false;
   methods.totp = false;
   methods.passkey = false;
+  phase.value = "checking";
 
   // 上一次还没关闭就再问一次：先把旧的当作取消
   finish(false);
@@ -117,17 +97,16 @@ async function ask(text?: string, heading?: string): Promise<boolean> {
 
   try {
     const ov: any = await api.get("/v1/user/security/overview");
-    // mfaEnabled 是「任一方式可用」的总开关，具体有没有动态码要看 totpEnabled：
+    // mfaEnabled 是「任一方式可用」的并联总开关，具体有没有动态码要看 totpEnabled：
     // 只绑了通行密钥的账号不该出现一个永远填不对的动态码输入框。
     methods.totp = !!ov?.totpEnabled;
     methods.passkey = Number(ov?.passkeyCount || 0) > 0;
-  } catch {
+  } catch (e: any) {
     methods.totp = false;
     methods.passkey = false;
   }
-  ready.value = true;
 
-  if (methods.totp) nextTick(() => codeInput.value?.focus?.());
+  phase.value = methods.totp || methods.passkey ? "ready" : "unavailable";
 
   return await new Promise<boolean>((resolve) => {
     resolver = resolve;
@@ -150,6 +129,12 @@ function cancel() {
   finish(false);
 }
 
+function done() {
+  visible.value = false;
+  emit("verified");
+  finish(true);
+}
+
 async function submitCode() {
   if (!methods.totp || submitting.value) return;
   const value = code.value.trim();
@@ -164,9 +149,7 @@ async function submitCode() {
     return;
   }
   submitting.value = false;
-  visible.value = false;
-  emit("verified");
-  finish(true);
+  done();
 }
 
 function bufToB64u(buf: ArrayBuffer): string {
@@ -224,9 +207,7 @@ async function submitPasskey() {
     return;
   }
   passkeyLoading.value = false;
-  visible.value = false;
-  emit("verified");
-  finish(true);
+  done();
 }
 
 defineExpose({ ask });
@@ -244,41 +225,19 @@ defineExpose({ ask });
 </style>
 
 <style scoped>
-.reauth-body {
-  padding: 2px 0 4px;
-}
 .reauth-reason {
   margin: 0 0 14px;
   font-size: 13px;
   line-height: 1.7;
   color: var(--el-text-color-regular);
 }
-.reauth-hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-.reauth-or {
+.reauth-checking {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-.reauth-or::before,
-.reauth-or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--el-border-color-lighter);
-}
-.reauth-passkey {
-  width: 100%;
-}
-.reauth-error {
-  margin: 12px 0 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 0;
   font-size: 13px;
-  color: var(--el-color-danger);
+  color: var(--el-text-color-secondary);
 }
 </style>

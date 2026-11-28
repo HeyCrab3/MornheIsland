@@ -25,6 +25,9 @@
       这也是委托人信任你的前提。
     </div>
 
+    <!-- 极验：后端没配 GEETEST_ID/KEY 时这个组件什么也不渲染 -->
+    <GeetestCaptcha ref="captchaRef" class="mb-3" />
+
     <el-alert
       v-if="errorMsg"
       type="error"
@@ -65,6 +68,8 @@ const code = ref("");
 const name = ref("");
 const loading = ref(false);
 const errorMsg = ref("");
+/** 极验组件（未配置时 verify() 恒返回 null） */
+const captchaRef = ref<any>(null);
 
 async function doLogin() {
   errorMsg.value = "";
@@ -98,7 +103,11 @@ async function doLogin() {
   try {
     const res: any = await $fetch("/api/v1/public/delegate/login", {
       method: "POST",
-      body: { code: c, name: name.value.trim() },
+      body: {
+        code: c,
+        name: name.value.trim(),
+        geetest: captchaRef.value?.verify() || undefined,
+      },
     });
     const token = res?.data?.token;
     if (!token) throw new Error("服务器没有返回登录凭证");
@@ -113,6 +122,9 @@ async function doLogin() {
     navigateTo("/classes");
   } catch (e: any) {
     const status = e?.statusCode || e?.data?.code;
+    const msg = String(e?.data?.msg || "");
+    // 人机验证只能用一次，失败后必须重做
+    if (msg.includes("人机验证")) captchaRef.value?.reset?.();
     if (status === 404) errorMsg.value = "代登录码不正确，或这条委托已被撤销";
     else if (status === 410)
       errorMsg.value = "这条委托已过期，请联系委托人重新委托";
