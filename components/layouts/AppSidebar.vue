@@ -132,6 +132,7 @@ import {
   Calendar,
   Setting,
   Key,
+  Management,
   RefreshLeft,
   Share,
   CaretRight,
@@ -158,6 +159,8 @@ interface NavItem {
   cap?: string;
   /** 只有完整账号（主账号/受托来的主账号）才看得到 */
   restricted?: boolean;
+  /** 只有管理员（JWT 里 admin:true）才看得到 */
+  adminOnly?: boolean;
 }
 
 interface NavGroup {
@@ -166,6 +169,8 @@ interface NavGroup {
   icon?: any;
   items: NavItem[];
   collapsible: boolean;
+  /** 整组只对管理员显示（组内各项不再单独标 adminOnly） */
+  adminOnly?: boolean;
 }
 
 /**
@@ -201,6 +206,7 @@ const menuGroups: NavGroup[] = [
       { path: "/timelayout", label: "时间表库", icon: Timer },
       { path: "/subjects", label: "课程表库", icon: Collection },
       { path: "/policy", label: "策略库", icon: Lock },
+      { path: "/layout", label: "主页面布局", icon: Grid },
       { path: "/exams", label: "考试安排", icon: Calendar },
     ],
   },
@@ -239,6 +245,17 @@ const menuGroups: NavGroup[] = [
       { path: "/security", label: "账号安全", icon: Key },
     ],
   },
+  {
+    key: "admin",
+    label: "管理",
+    icon: Management,
+    collapsible: true,
+    adminOnly: true,
+    items: [
+      { path: "/admin/accounts", label: "账号管理", icon: UserFilled },
+      { path: "/admin/audit", label: "登录审计", icon: Notebook },
+    ],
+  },
 ];
 
 /**
@@ -257,10 +274,12 @@ const fullAccount = computed(() => {
 
 const visibleGroups = computed<NavGroup[]>(() =>
   menuGroups
+    .filter((g) => !g.adminOnly || userStore.isAdmin)
     .map((g) => ({
       ...g,
       items: g.items.filter((it) => {
         if (it.restricted && !fullAccount.value) return false;
+        if (it.adminOnly && !userStore.isAdmin) return false;
         if (it.cap && !userStore.hasCap(it.cap)) return false;
         return true;
       }),
