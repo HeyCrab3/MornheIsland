@@ -16,7 +16,7 @@
     <!-- 第一步永远是「我在查你有什么验证方式」，别让用户先看到一个可能是错的输入框 -->
     <div v-if="phase === 'checking'" class="reauth-checking">
       <el-icon class="is-loading" :size="20"><Loading /></el-icon>
-      <span>正在查询多重验证状态…</span>
+      <span>{{ t("reauth.loading") }}</span>
     </div>
 
     <el-alert
@@ -25,18 +25,17 @@
       :closable="false"
       show-icon
     >
-      <template #title>这个操作需要重新验证身份</template>
-      你的账号还没有开启两步验证，也没有绑定通行密钥。请退出后重新登录（登录后
-      10 分钟内可以直接通过），或先到「账号安全」里开启两步验证。
+      <template #title>{{ t("reauth.warningTitle") }}</template>
+      {{ t("reauth.warningBody") }}
     </el-alert>
 
     <MfaVerifyPanel
       v-else
       v-model:code="code"
       :methods="methods"
-      title="确认是你本人"
-      hint="这一步会改动账号权限，请再验证一次"
-      submit-text="确认"
+      :title="t('reauth.title')"
+      :hint="t('reauth.defaultReason')"
+      :submit-text="t('reauth.verify')"
       :loading="submitting"
       :passkey-loading="passkeyLoading"
       :error="error"
@@ -45,7 +44,7 @@
     />
 
     <template #footer>
-      <el-button @click="cancel">取消</el-button>
+      <el-button @click="cancel">{{ t("reauth.cancel") }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -53,6 +52,8 @@
 <script setup lang="ts">
 import { Loading } from "@element-plus/icons-vue";
 import api from "@/util/api";
+
+const { t } = useI18n();
 
 /**
  * 敏感操作的「再验证」弹窗。
@@ -76,7 +77,7 @@ const passkeyLoading = ref(false);
 const code = ref("");
 const error = ref("");
 const reason = ref("");
-const title = ref("需要重新验证");
+const title = ref(t("reauth.title"));
 const methods = reactive({ totp: false, passkey: false });
 
 let resolver: ((ok: boolean) => void) | null = null;
