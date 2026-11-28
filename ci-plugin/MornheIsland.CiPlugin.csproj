@@ -7,7 +7,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <AssemblyName>MornheIsland.CiPlugin</AssemblyName>
     <RootNamespace>MornheIsland.CiPlugin</RootNamespace>
-    <Version>2.0.1.0</Version>
+    <Version>2.0.2.0</Version>
     <!-- ClassIsland 安装目录（提供 ClassIsland*.dll 与 Microsoft.Extensions.*.dll）；可通过 -p:ClassIslandDir=... 覆盖 -->
     <ClassIslandDir Condition="'$(ClassIslandDir)' == ''">I:\Downloads\ClassIsland_app_windows_x64_full_folder\app-2.1.0.1-4</ClassIslandDir>
   </PropertyGroup>
