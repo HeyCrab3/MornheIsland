@@ -113,9 +113,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "档案体检", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.health" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

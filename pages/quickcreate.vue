@@ -170,8 +170,8 @@
 import { UploadFilled, MagicStick } from "@element-plus/icons-vue";
 import AIBackground from '@/assets/images/ai_background.jpeg'
 
-definePageMeta({ title: "快速创建资源", protected: true });
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.quickCreate" });
 
 const step = ref(0);
 const resourceType = ref<"timelayout" | "classplan">("timelayout");

@@ -302,7 +302,8 @@
 import api from "@/util/api";
 import { componentName, isBuiltin, shortGuid, BUILTIN_COMPONENTS } from "@/composables/useCiComponents";
 
-definePageMeta({ title: "编辑主页面布局", protected: true });
+const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.layoutEdit" });
 
 const route = useRoute();
 const id = route.params.id as string;

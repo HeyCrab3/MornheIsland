@@ -161,9 +161,8 @@
 <script setup lang="ts">
 import { ArrowLeft, CopyDocument, Download, Picture, QuestionFilled, Cellphone } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "班级详情", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.classDetail" });
 
 const { buildPreset, copyPreset: doCopyPreset, downloadPreset: doDownloadPreset, defaultGrpcAddress, loadGrpcEndpoint, grpcEndpoint } = useManagementPreset();
 const {

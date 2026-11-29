@@ -51,9 +51,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "编辑策略", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.policyEdit" });
 
 // label/desc 存 i18n key，显示时再 t()，保证 no_prefix 切换语言后标签会更新
 const policyFields = [

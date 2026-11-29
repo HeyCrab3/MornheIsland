@@ -145,8 +145,8 @@
 import { School, Monitor, Notebook, Lock, EditPen, Picture } from "@element-plus/icons-vue";
 import { usePlatformStore } from "#imports";
 
-definePageMeta({ title: "仪表盘", protected: true });
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.dashboard" });
 
 /** 看板是独立裸页面，新标签页打开，别把控制台顶掉 */
 function openBoard() {

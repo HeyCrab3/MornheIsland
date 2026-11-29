@@ -9,8 +9,8 @@
       <h1 class="font-medium text-2xl">MornheIsland</h1>
     </div>
     <div class="p-6">
-        <h1 class="text-3xl mb-2" style="font-family: 'Source Han Serif SC'">未能完成您的请求</h1>
-        <p>由于您违反了我们的《使用条款》，您使用 MornheIsland 的权限已被限制。您可以导出您的数据或就此提出上诉。</p>
+        <h1 class="text-3xl mb-2" style="font-family: 'Source Han Serif SC'">{{ t('suspended.title') }}</h1>
+        <p>{{ t('suspended.body') }}</p>
     </div>
   </div>
 </template>
@@ -21,9 +21,11 @@
 import { useUserStore } from "@/stores/user";
 import axios from 'axios'
 
+const { t } = useI18n();
+
 const a = ElLoading.service({
     lock: true,
-    text: '稍等片刻'
+    text: t('suspended.loading')
 })
 
 onMounted(() => {
@@ -34,7 +36,7 @@ onMounted(() => {
     }).then(res => {
         a.close()
         if (res.data.code === 0) {
-            ElMessageBox.confirm("您的账号状态正常。点击确定回到控制台首页，或者点击取消留在这里。", "你是怎么来到这里的？")
+            ElMessageBox.confirm(t('suspended.normalBody'), t('suspended.normalTitle'))
             .then(() => {
                 useRouter().push('/')
             }).catch(() => {
@@ -44,13 +46,9 @@ onMounted(() => {
             window.location.href = '/login';
         }
     }).catch(err => {
-        ElMessage.error('请求失败，请稍后再试');
+        ElMessage.error(t('login.errors.loginFailed'));
     })
 })
 
-definePageMeta({
-  title: "账号已被冻结",
-  layout: false,
-  protected: true
-});
+definePageMeta({ layout: false, protected: true, title: "pageTitle.suspended" });
 </script>

@@ -206,7 +206,7 @@ import { Plus } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
 
-definePageMeta({ title: "子账户", protected: true });
+definePageMeta({ protected: true, title: "pageTitle.subaccounts" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

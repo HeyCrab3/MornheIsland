@@ -64,7 +64,7 @@
       class="!fixed !top-4 !right-14 !z-10 !w-32"
       style="width: 128px !important"
       popper-class="login-locale-popper"
-      @change="(v: string) => setLocale(v)"
+      @change="(v: string) => setLocale(v as any)"
     >
       <el-option v-for="l in locales" :key="l.code" :label="l.name" :value="l.code" />
     </el-select>

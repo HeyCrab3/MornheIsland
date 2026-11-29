@@ -119,7 +119,8 @@
 <script setup lang="ts">
 import api from "@/util/api";
 
-definePageMeta({ title: "登录审计", protected: true });
+const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.adminAudit" });
 
 const userStore = useUserStore();
 const isAdmin = computed(() => userStore.isAdmin);

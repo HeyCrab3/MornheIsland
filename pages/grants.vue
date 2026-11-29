@@ -190,9 +190,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "委托管理", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.grants" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

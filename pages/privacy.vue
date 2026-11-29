@@ -156,7 +156,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "隐私政策" });
+const { t } = useI18n();
+definePageMeta({ title: "pageTitle.privacy" });
 </script>
 
 <style scoped>

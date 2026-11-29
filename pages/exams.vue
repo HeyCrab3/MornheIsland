@@ -91,8 +91,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "考试安排", protected: true });
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.exams" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

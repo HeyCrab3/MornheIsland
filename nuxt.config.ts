@@ -2,9 +2,6 @@
 import { execSync } from "child_process";
 import tailwindcss from "@tailwindcss/vite";
 
-// 默认连本地后端；设置 API_TARGET=https://mornheisland.heycrab.xyz 可切换远程
-const apiTarget = process.env.API_TARGET || "http://127.0.0.1:7000";
-
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
@@ -25,7 +22,7 @@ export default defineNuxtConfig({
         execSync("git rev-parse HEAD").toString().trim() ||
         "未知",
       RUNTIME: process.env.NODE_ENV || "production",
-      VERSION: "0.4.1",
+      VERSION: "0.5.0",
       COMMIT_DATE:
         process.env.COMMIT_DATE ||
         execSync("git show -s --format=%ci").toString().trim() ||
@@ -51,9 +48,6 @@ export default defineNuxtConfig({
       { code: "zh-TW", name: "繁體中文", file: "zh-TW.json" },
       { code: "en", name: "English", file: "en.json" },
     ],
-    compilation: {
-      strictMessage: false,
-    },
   },
   routeRules: {
     "/spa/**": { ssr: false },
@@ -64,12 +58,9 @@ export default defineNuxtConfig({
     server: {
       proxy: {
         "/api": {
-          target: apiTarget,
+          target: "http://127.0.0.1:7000/",
           changeOrigin: true,
-          rewrite: (path: string) =>
-            apiTarget.includes("mornheisland.heycrab.xyz")
-              ? path
-              : path.replace(/^\/api/, ""),
+          rewrite: (path: string) => path.replace(/^\/api/, ""),
         },
       },
     },

@@ -295,7 +295,8 @@
 <script setup lang="ts">
 import api from "@/util/api";
 
-definePageMeta({ title: "账号管理", protected: true });
+const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.adminAccounts" });
 
 const userStore = useUserStore();
 const isAdmin = computed(() => userStore.isAdmin);

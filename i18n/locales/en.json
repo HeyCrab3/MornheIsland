@@ -1,4 +1,51 @@
 {
+  "suspended": {
+    "title": "We couldn't complete your request",
+    "body": "Because you violated our Terms of Service, your access to MornheIsland has been restricted. You can export your data or appeal this decision.",
+    "loading": "Just a moment",
+    "normalTitle": "How did you get here?",
+    "normalBody": "Your account is in good standing. Click OK to return to the dashboard, or Cancel to stay on this page."
+  },
+  "pageTitle": {
+    "dashboard": "Dashboard",
+    "board": "Display board",
+    "login": "Sign in",
+    "delegateLogin": "Delegated sign-in",
+    "classes": "Class management",
+    "classDetail": "Class details",
+    "classplanEdit": "Edit schedule",
+    "archive": "Archive",
+    "timelayout": "Schedule templates",
+    "timelayoutEdit": "Edit schedule template",
+    "subjects": "Subject library",
+    "subjectEdit": "Edit subject library",
+    "policy": "Policies",
+    "policyEdit": "Edit policy",
+    "layout": "Home layout",
+    "layoutEdit": "Edit home layout",
+    "schools": "Schools",
+    "schoolDetail": "School details",
+    "joinSchool": "Join school",
+    "grants": "Delegated access",
+    "acceptGrant": "Accept delegation",
+    "subaccounts": "Sub-accounts",
+    "devices": "Device tracking",
+    "plugins": "Plugins",
+    "health": "Archive checkup",
+    "backup": "Configuration backup",
+    "snapshots": "Data recovery",
+    "profile": "Account",
+    "security": "Security",
+    "quickCreate": "Quick create",
+    "importArchive": "Import archive",
+    "exams": "Exam schedule",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "suspended": "Account suspended",
+    "adminAccounts": "Account management",
+    "adminAudit": "Sign-in audit",
+    "notify": "Class notice"
+  },
   "pages": {
     "backup": {
       "selectClassesToExport": "Select classes to export",
@@ -1862,7 +1909,12 @@
   "common": {
     "siteName": "MornheIsland",
     "defaultTitle": "MornheIsland - ClassIsland / Class Widgets 2 Management Platform ｜ Schedule management · Plugin distribution · Device management · Class management",
-    "version": "Version"
+    "version": "Version",
+    "cancel": "Cancel",
+    "confirm": "OK",
+    "save": "Save",
+    "delete": "Delete",
+    "close": "Close"
   },
   "sidebar": {
     "brandSubtitle": "MornheIsland · Management Platform",
@@ -1899,7 +1951,9 @@
       "snapshots": "Data recovery",
       "profile": "Account",
       "security": "Security",
-      "layout": "Home Layout"
+      "layout": "Home Layout",
+      "adminAccounts": "Account management",
+      "adminAudit": "Sign-in audit"
     }
   },
   "dashboard": {
@@ -1958,6 +2012,10 @@
     "agreePrefix": "By signing in, you agree to our ",
     "delegateHint": "Has someone delegated classes to you?",
     "delegateLink": "Sign in with delegated access",
+    "verify": "Verify",
+    "and": "and",
+    "dataNotShared": ". Different sign-in methods keep separate data.",
+    "subAccountHint": "A sub-account is created by your class or school main account. The login looks like subaccount{'@'}mainaccount — ask that account's owner for the password.",
     "errors": {
       "redirecting": "Redirecting…",
       "loginFailed": "Sign-in failed. Please try again later.",

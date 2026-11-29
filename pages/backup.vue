@@ -174,9 +174,8 @@
 import { Download, Upload } from "@element-plus/icons-vue";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 
-definePageMeta({ title: "配置备份", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.backup" });
 
 // 存 i18n key，使用时再 t()，保证 no_prefix 切换语言后标签会更新
 const LABELS: Record<string, string> = {

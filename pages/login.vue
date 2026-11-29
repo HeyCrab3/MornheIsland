@@ -1,19 +1,19 @@
 <template>
-  <h2 class="text-xl font-semibold mb-1">欢迎回来</h2>
+  <h2 class="text-xl font-semibold mb-1">{{ t('login.welcome') }}</h2>
   <p class="text-sm text-gray-500 dark:text-gray-400 my-1 mb-4">
-    登录以继续管理您的集控服务
+    {{ t('login.subtitle') }}
   </p>
 
   <div class="custom-style">
     <el-segmented
       class="mb-4"
-      v-model="loginMode"
-      :options="['主账号登录', '子账号登录']"
+      v-model="mode"
+      :options="[{ label: t('login.modeMain'), value: 'main' }, { label: t('login.modeSub'), value: 'sub' }]"
       block
     />
   </div>
 
-  <template v-if="loginMode == '主账号登录'">
+  <template v-if="mode === 'main'">
     <el-button
       :loading="loginLoading"
       type="primary"
@@ -21,9 +21,7 @@
       class="w-full mb-3"
       @click="loginByCrabCity"
     >
-      <span class="flex items-center justify-center gap-2">
-        通过 CrabCity 登录
-      </span>
+      <span class="flex items-center justify-center gap-2">{{ t('login.viaCrabCity') }}</span>
     </el-button>
     <br />
     <el-button
@@ -32,18 +30,18 @@
       class="w-full mb-3"
       @click="loginBySTCN"
     >
-      通过智教联盟登录
+      {{ t('login.viaStcn') }}
     </el-button>
   </template>
 
-  <template v-if="loginMode == '子账号登录'">
+  <template v-if="mode === 'sub'">
     <!-- 第一步：登录名 + 密码 -->
     <template v-if="!mfaTicket">
       <div class="mb-3">
         <el-input
           v-model="subForm.login"
           size="large"
-          placeholder="子账户名@主账号名，例如 dianjiao@heycrab3"
+          :placeholder="t('login.subLoginPlaceholder', { at: '@' })"
           autocomplete="username"
           @keyup.enter="doSubLogin()"
         ></el-input>
@@ -54,7 +52,7 @@
           v-model="subForm.password"
           type="password"
           size="large"
-          placeholder="密码"
+          :placeholder="t('login.passwordPlaceholder')"
           show-password
           autocomplete="current-password"
           @keyup.enter="doSubLogin()"
@@ -71,12 +69,11 @@
         :loading="subLoading"
         @click="doSubLogin()"
       >
-        登录
+        {{ t('login.login') }}
       </el-button>
 
       <p class="text-xs text-neutral-400 text-center">
-        子账号由你的班级/学校主账号创建，登录名形如
-        <b>子账户名@主账号名</b>，密码请向对方索取。
+        {{ t('login.subAccountHint') }}
       </p>
     </template>
 
@@ -85,7 +82,7 @@
       <MfaVerifyPanel
         v-model:code="subForm.code"
         :methods="subMethods"
-        submit-text="验证并登录"
+        :submit-text="t('login.verifyAndLogin')"
         :loading="subLoading"
         :passkey-loading="passkeyLoading"
         :error="subError"
@@ -94,7 +91,7 @@
       >
         <p class="text-xs text-center mt-2">
           <a class="text-[var(--mi-brand)] cursor-pointer" @click="resetMfa"
-            >返回重新输入密码</a
+            >{{ t('login.backToPassword') }}</a
           >
         </p>
       </MfaVerifyPanel>
@@ -102,19 +99,19 @@
   </template>
 
   <p class="text-xs text-gray-400 mt-4 text-center">
-    登录即表示同意
+    {{ t('login.agreePrefix') }}
     <NuxtLink to="/terms" class="text-blue-500 hover:underline"
-      >《用户协议》</NuxtLink
+      >《{{ t('sidebar.userAgreement') }}》</NuxtLink
     >
-    与
+    {{ t('login.and') }}
     <NuxtLink to="/privacy" class="text-blue-500 hover:underline"
-      >《隐私政策》</NuxtLink
-    >。不同登录方式数据不互通。
+      >《{{ t('sidebar.privacyPolicy') }}》</NuxtLink
+    >{{ t('login.dataNotShared') }}
   </p>
   <p class="text-xs text-gray-400 mt-2 text-center">
-    别人把班级委托给你了？
+    {{ t('login.delegateHint') }}
     <NuxtLink to="/d" class="text-blue-500 hover:underline"
-      >通过委托方式登录</NuxtLink
+      >{{ t('login.delegateLink') }}</NuxtLink
     >
   </p>
 </template>
@@ -131,7 +128,7 @@
 import api from "@/util/api";
 
 const loginLoading = ref(false);
-const loginMode = ref("主账号登录");
+const mode = ref("main");
 
 async function ssoLogin(
   channel: number,
@@ -146,12 +143,12 @@ async function ssoLogin(
         `${authorizeUrl}/login/oauth/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(`${window.location.origin}/callback?loginChannel=${channel}`)}&scope=openid profile email phone&state=${state}`,
         "_self",
       );
-      ElMessage.success("正在跳转...");
+      ElMessage.success(t('login.errors.redirecting'));
     } else {
-      ElMessage.error("登录失败，请稍后再试");
+      ElMessage.error(t('login.errors.loginFailed'));
     }
   } catch {
-    ElMessage.error("登录失败，请稍后再试");
+    ElMessage.error(t('login.errors.loginFailed'));
   } finally {
     loginLoading.value = false;
   }
@@ -215,7 +212,7 @@ function resetMfa() {
 }
 
 // 切回主账号登录 / 切走再回来时，别把上一轮的票据和错误留在界面上
-watch(loginMode, () => {
+watch(mode, () => {
   resetMfa();
   subForm.password = "";
 });
@@ -224,7 +221,7 @@ watch(loginMode, () => {
 async function finishLogin(token: string) {
   localStorage.setItem("token", token);
   await useUserStore().fetchUserData();
-  ElMessage.success("登录成功");
+  ElMessage.success(t('login.errors.loginSuccess'));
 
   let target = "/classes";
   try {
@@ -240,11 +237,11 @@ async function finishLogin(token: string) {
 async function doSubLogin(withCode = false) {
   if (subLoading.value) return;
   if (!withCode && (!subForm.login.trim() || !subForm.password)) {
-    ElMessage.warning("请填写登录名和密码");
+    ElMessage.warning(t('login.errors.needLoginNameAndPassword'));
     return;
   }
   if (withCode && !subForm.code.trim()) {
-    ElMessage.warning("请输入动态码或恢复码");
+    ElMessage.warning(t('login.errors.needCode'));
     return;
   }
   subLoading.value = true;
@@ -274,7 +271,7 @@ async function doSubLogin(withCode = false) {
 
     const token = pickToken(data);
     if (!token) {
-      subError.value = "登录失败，请稍后再试";
+      subError.value = t('login.errors.loginFailed');
       return;
     }
 
@@ -287,7 +284,7 @@ async function doSubLogin(withCode = false) {
     if (msg.includes("人机验证")) captchaRef.value?.reset?.();
     if (msg.includes("票据") || msg.includes("重新登录")) {
       resetMfa();
-      ElMessage.warning("登录票据已失效，请重新输入密码");
+      ElMessage.warning(t('login.errors.ticketExpired'));
       return;
     }
     subForm.code = "";
@@ -343,7 +340,7 @@ async function subPasskey() {
       })),
     };
     const cred: any = await navigator.credentials.get({ publicKey });
-    if (!cred) throw new Error("没有拿到凭据");
+    if (!cred) throw new Error(t('login.errors.noCredential'));
     const r = cred.response;
 
     const res: any = await api.post("/v1/public/webauthn/login", {
@@ -361,25 +358,26 @@ async function subPasskey() {
     });
     const token = pickToken(res);
     if (!token) {
-      subError.value = "登录失败，请重试";
+      subError.value = t('login.errors.loginFailed');
       return;
     }
     await finishLogin(token);
   } catch (e: any) {
     if (e?.name === "NotAllowedError") {
-      subError.value = "已取消";
+      subError.value = t('login.errors.cancelled');
       return;
     }
     const msg = String(e?.message || e || "");
-    subError.value = msg || "通行密钥验证失败";
+    subError.value = msg || t('login.errors.passkeyFailed');
     if (msg.includes("票据") || msg.includes("重新登录")) {
       resetMfa();
-      ElMessage.warning("登录票据已失效，请重新输入密码");
+      ElMessage.warning(t('login.errors.ticketExpired'));
     }
   } finally {
     passkeyLoading.value = false;
   }
 }
 
-definePageMeta({ layout: "login", title: "登录" });
+const { t } = useI18n();
+definePageMeta({ layout: "login", title: "pageTitle.login" });
 </script>

@@ -61,9 +61,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ layout: false, title: "班级通知" });
-
 const { t } = useI18n();
+definePageMeta({ layout: false, title: "pageTitle.notify" });
 
 const route = useRoute();
 const token = String(route.params.token ?? "");

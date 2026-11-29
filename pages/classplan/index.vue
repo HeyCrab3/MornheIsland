@@ -50,9 +50,8 @@
 <script setup lang="ts">
 import { Upload, UploadFilled, Document } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "档案库", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.archive" });
 
 const showImport = ref(false);
 const importing = ref(false);

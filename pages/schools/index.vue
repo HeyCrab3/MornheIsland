@@ -89,9 +89,8 @@
 <script setup lang="ts">
 import { OfficeBuilding, Plus } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "学校", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.schools" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

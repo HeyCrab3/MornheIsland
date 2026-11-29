@@ -2,7 +2,12 @@
   "common": {
     "siteName": "MornheIsland 莫宁岛",
     "defaultTitle": "MornheIsland 莫宁岛 - ClassIsland / Class Widgets 2 集控平台｜电子课表集控 · 插件分发 · 终端管理 · 班级管理",
-    "version": "版本"
+    "version": "版本",
+    "cancel": "取消",
+    "confirm": "确定",
+    "save": "保存",
+    "delete": "删除",
+    "close": "关闭"
   },
   "sidebar": {
     "brandSubtitle": "莫宁岛 · 集控平台",
@@ -98,6 +103,10 @@
     "agreePrefix": "登录即表示同意",
     "delegateHint": "已有其他用户向您委托班级？",
     "delegateLink": "通过委托方式登录",
+    "verify": "验证",
+    "and": "与",
+    "dataNotShared": "。不同登录方式数据不互通。",
+    "subAccountHint": "子账号由你的班级/学校主账号创建，登录名形如 子账户名{'@'}主账号名，密码请向对方索取。",
     "errors": {
       "redirecting": "正在跳转...",
       "loginFailed": "登录失败，请稍后再试",
@@ -669,6 +678,53 @@
     "zhCN": "简体中文",
     "siteTitle": "MornheIsland · 莫宁岛",
     "serviceName": "ClassIsland 集控服务"
+  },
+  "suspended": {
+    "title": "未能完成您的请求",
+    "body": "由于您违反了我们的《使用条款》，您使用 MornheIsland 的权限已被限制。您可以导出您的数据或就此提出上诉。",
+    "loading": "稍等片刻",
+    "normalTitle": "你是怎么来到这里的？",
+    "normalBody": "您的账号状态正常。点击确定回到控制台首页，或者点击取消留在这里。"
+  },
+  "pageTitle": {
+    "dashboard": "仪表盘",
+    "board": "看板",
+    "login": "登录",
+    "delegateLogin": "委托登录",
+    "classes": "班级管理",
+    "classDetail": "班级详情",
+    "classplanEdit": "编辑课表",
+    "archive": "档案库",
+    "timelayout": "时间表库",
+    "timelayoutEdit": "编辑时间表",
+    "subjects": "课程表库",
+    "subjectEdit": "编辑课程表",
+    "policy": "策略库",
+    "policyEdit": "编辑策略",
+    "layout": "主页面布局",
+    "layoutEdit": "编辑主页面布局",
+    "schools": "学校",
+    "schoolDetail": "学校详情",
+    "joinSchool": "加入学校",
+    "grants": "委托管理",
+    "acceptGrant": "接受委托",
+    "subaccounts": "子账户",
+    "devices": "设备追踪",
+    "plugins": "插件管理",
+    "health": "档案体检",
+    "backup": "配置备份",
+    "snapshots": "数据恢复",
+    "profile": "用户中心",
+    "security": "账号安全",
+    "quickCreate": "快速创建资源",
+    "importArchive": "导入档案",
+    "exams": "考试安排",
+    "privacy": "隐私政策",
+    "terms": "用户协议",
+    "suspended": "账号已被冻结",
+    "adminAccounts": "账号管理",
+    "adminAudit": "登录审计",
+    "notify": "班级通知"
   },
   "pages": {
     "backup": {

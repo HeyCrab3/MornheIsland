@@ -127,7 +127,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "用户协议" });
+const { t } = useI18n();
+definePageMeta({ title: "pageTitle.terms" });
 </script>
 
 <style scoped>

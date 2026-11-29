@@ -1,7 +1,7 @@
 <template>
   <template v-if="!mfaVisible">
     <Spinner class="mx-auto" style="width: 16px" />
-    <p class="text-center mt-4 text-sm text-neutral-600">正在登录</p>
+    <p class="text-center mt-4 text-sm text-neutral-600">{{ t('pages.callback.extra.loggingIn') }}</p>
   </template>
 
   <!-- 二步验证：SSO 已通过，还差一次动态码 -->
@@ -9,7 +9,7 @@
     <MfaVerifyPanel
       v-model:code="mfaCode"
       :methods="mfaMethods"
-      submit-text="验证并登录"
+      :submit-text="t('login.verifyAndLogin')"
       :loading="mfaLoading"
       :passkey-loading="passkeyLoading"
       :error="mfaError"
@@ -18,7 +18,7 @@
     >
       <p class="text-xs text-center mt-2">
         <a class="text-[var(--mi-brand)]" href="#" @click="$router.push('/login')"
-          >返回重新登录</a
+          >{{ t('pages.callback.extra.backToLogin') }}</a
         >
       </p>
     </MfaVerifyPanel>
@@ -62,6 +62,8 @@ function finishLogin(token: string) {
   router.push(target);
 }
 
+const { t } = useI18n();
+
 const login = async () => {
   try {
     // 静态部署下直接从 URL 读取 query，避免 Nuxt 路由 hydration 时 query 丢失
@@ -71,13 +73,13 @@ const login = async () => {
     const loginChannel = raw.get("loginChannel") || undefined;
 
     if (!code || !state || !loginChannel) {
-      ElMessageBox.alert("缺少必要参数", "错误", { type: "error" }).then(() =>
+      ElMessageBox.alert(t('pages.callback.missingRequiredParams'), t('pages.callback.error'), { type: "error" }).then(() =>
         router.push("/login"),
       );
       return;
     }
     if (loginChannel !== "1" && loginChannel !== "2") {
-      ElMessageBox.alert(`无效的登录渠道：${loginChannel}`, "错误", {
+      ElMessageBox.alert(t('pages.callback.invalidChannel', { channel: loginChannel }), t('pages.callback.error'), {
         type: "error",
       }).then(() => router.push("/login"));
       return;
@@ -98,12 +100,12 @@ const login = async () => {
       return;
     }
 
-    const t = pickToken(result);
-    if (t) {
-      finishLogin(t);
+    const tokenValue = pickToken(result);
+    if (tokenValue) {
+      finishLogin(tokenValue);
     }
   } catch (e) {
-    ElMessageBox.alert("登录失败，请重试: " + e, "错误", {
+    ElMessageBox.alert(t('pages.callback.loginFailedRetryWithColon') + e, t('pages.callback.error'), {
       type: "error",
     }).then(() => {
       router.push("/login");
@@ -125,19 +127,19 @@ async function submitMfa() {
     if (tok) {
       finishLogin(tok);
     } else {
-      mfaError.value = "登录失败，请重试";
+      mfaError.value = t('pages.callback.loginFailedRetry');
     }
   } catch (e: any) {
     // 票据过期 / 失败次数用尽 → 只能回登录页重来；验证码错 → 留在原地重试
     const msg = String(e?.message || "");
     if (msg.includes("票据") || msg.includes("重新登录")) {
       mfaError.value = msg;
-      ElMessageBox.alert("登录票据已失效，请重新登录", "提示", {
+      ElMessageBox.alert(t('pages.callback.ticketExpired'), t('pages.callback.ticket'), {
         type: "warning",
       }).then(() => router.push("/login"));
       return;
     }
-    mfaError.value = msg || "验证码不正确";
+    mfaError.value = msg || t('pages.callback.incorrectCaptcha');
     mfaCode.value = "";
   } finally {
     mfaLoading.value = false;
@@ -188,7 +190,7 @@ async function submitPasskey() {
       })),
     };
     const cred: any = await navigator.credentials.get({ publicKey });
-    if (!cred) throw new Error("没有拿到凭据");
+    if (!cred) throw new Error(t('login.errors.noCredential'));
     const r = cred.response;
 
     const token: any = await api.post("/v1/public/webauthn/login", {
@@ -208,17 +210,17 @@ async function submitPasskey() {
     if (tok) {
       finishLogin(tok);
     } else {
-      mfaError.value = "登录失败，请重试";
+      mfaError.value = t('pages.callback.loginFailedRetry');
     }
   } catch (e: any) {
     if (e?.name === "NotAllowedError") {
-      mfaError.value = "已取消";
+      mfaError.value = t('login.errors.cancelled');
       return;
     }
     const msg = String(e?.message || e || "");
-    mfaError.value = msg || "通行密钥验证失败";
+    mfaError.value = msg || t('login.errors.passkeyFailed');
     if (msg.includes("票据") || msg.includes("重新登录")) {
-      ElMessageBox.alert("登录票据已失效，请重新登录", "提示", {
+      ElMessageBox.alert(t('pages.callback.ticketExpired'), t('pages.callback.ticket'), {
         type: "warning",
       }).then(() => router.push("/login"));
     }
@@ -233,8 +235,5 @@ onMounted(() => {
 });
 
 // 页面信息
-definePageMeta({
-  layout: "login",
-  title: "登录",
-});
+definePageMeta({ layout: "login", title: "pageTitle.login" });
 </script>

@@ -73,9 +73,8 @@
 <script setup lang="ts">
 import { ArrowLeft, OfficeBuilding } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "加入学校", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.joinSchool" });
 
 const route = useRoute();
 const token = String(route.params.token ?? "");

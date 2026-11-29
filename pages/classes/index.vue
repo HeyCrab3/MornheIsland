@@ -299,9 +299,8 @@
 import { Plus, Download } from "@element-plus/icons-vue";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 
-definePageMeta({ title: "班级管理", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.classes" });
 
 const { downloadPreset, defaultGrpcAddress, loadGrpcEndpoint, grpcEndpoint } = useManagementPreset();
 const {

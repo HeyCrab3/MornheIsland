@@ -173,9 +173,8 @@
 <script setup lang="ts">
 import { UploadFilled } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "导入档案", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.importArchive" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

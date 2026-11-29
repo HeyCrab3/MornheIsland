@@ -102,7 +102,7 @@
         :model-value="locale"
         size="small"
         class="w-full"
-        @change="(v: string) => setLocale(v)"
+        @change="(v: string) => setLocale(v as any)"
       >
         <el-option
           v-for="l in locales"

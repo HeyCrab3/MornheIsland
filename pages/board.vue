@@ -466,9 +466,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ layout: false, title: "看板" });
-
 const { t } = useI18n();
+definePageMeta({ layout: false, title: "pageTitle.board" });
 
 const STORAGE_KEY = "mi-board-settings-v1";
 

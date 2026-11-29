@@ -84,8 +84,8 @@ let resolver: ((ok: boolean) => void) | null = null;
 
 /** 打开弹窗并等待结果；true 表示身份已复核通过 */
 async function ask(text?: string, heading?: string): Promise<boolean> {
-  reason.value = text || "这个操作会影响账号权限，需要先验证是你本人。";
-  title.value = heading || "需要重新验证";
+  reason.value = text || t("reauth.defaultReason");
+  title.value = heading || t("reauth.title");
   code.value = "";
   error.value = "";
   methods.totp = false;
@@ -145,7 +145,7 @@ async function submitCode() {
   try {
     await api.post("/v1/user/security/mfa/verify", { code: value });
   } catch (e: any) {
-    error.value = e?.data?.msg || e?.message || "验证失败";
+    error.value = e?.data?.msg || e?.message || t("reauth.errors.verifyFailed");
     submitting.value = false;
     return;
   }
@@ -185,7 +185,7 @@ async function submitPasskey() {
     } as PublicKeyCredentialRequestOptions;
     const cred: any = await navigator.credentials.get({ publicKey });
     if (!cred) {
-      error.value = "没有拿到通行密钥的响应";
+      error.value = t("reauth.errors.noPasskeyResponse");
       passkeyLoading.value = false;
       return;
     }
@@ -203,7 +203,7 @@ async function submitPasskey() {
       },
     });
   } catch (e: any) {
-    error.value = e?.data?.msg || e?.message || "通行密钥验证失败";
+    error.value = e?.data?.msg || e?.message || t("reauth.errors.passkeyFailed");
     passkeyLoading.value = false;
     return;
   }

@@ -6,5 +6,6 @@
   </ResourceEditor>
 </template>
 <script setup lang="ts">
-definePageMeta({ title: "编辑科目", protected: true });
+const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.subjectEdit" });
 </script>

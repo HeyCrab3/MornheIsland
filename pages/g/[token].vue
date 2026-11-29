@@ -66,9 +66,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "接受委托", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.acceptGrant" });
 
 const route = useRoute();
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });

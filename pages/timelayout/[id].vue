@@ -6,5 +6,6 @@
   </ResourceEditor>
 </template>
 <script setup lang="ts">
-definePageMeta({ title: "编辑时间表", protected: true });
+const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.timelayoutEdit" });
 </script>

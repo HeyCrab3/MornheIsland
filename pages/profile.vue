@@ -62,9 +62,8 @@
 <script setup lang="ts">
 import { SwitchButton, WarningFilled, Link, Key } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "用户中心", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.profile" });
 
 const userStore = useUserStore();
 const reauthRef = ref<any>(null);

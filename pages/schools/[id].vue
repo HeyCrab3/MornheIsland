@@ -428,9 +428,8 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowDown } from "@element-plus/icons-vue";
 
-definePageMeta({ title: "学校详情", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.schoolDetail" });
 
 const route = useRoute();
 const id = String(route.params.id ?? "");

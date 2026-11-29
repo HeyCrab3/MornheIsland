@@ -291,9 +291,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-definePageMeta({ title: "设备追踪", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.devices" });
 
 const loading = ref(false);
 const clients = ref<any[]>([]);

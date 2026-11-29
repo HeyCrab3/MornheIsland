@@ -1,4 +1,51 @@
 {
+  "suspended": {
+    "title": "未能完成您的請求",
+    "body": "由於您違反了我們的《使用條款》，您使用 MornheIsland 的權限已被限制。您可以匯出您的資料或就此提出申訴。",
+    "loading": "請稍候",
+    "normalTitle": "您是怎麼來到這裡的？",
+    "normalBody": "您的帳號狀態正常。點擊確定回到主控台首頁，或點擊取消留在這裡。"
+  },
+  "pageTitle": {
+    "dashboard": "儀表板",
+    "board": "大螢幕看板",
+    "login": "登入",
+    "delegateLogin": "委託登入",
+    "classes": "班級管理",
+    "classDetail": "班級詳情",
+    "classplanEdit": "編輯課表",
+    "archive": "檔案庫",
+    "timelayout": "時間表庫",
+    "timelayoutEdit": "編輯時間表",
+    "subjects": "課表庫",
+    "subjectEdit": "編輯課表庫",
+    "policy": "策略庫",
+    "policyEdit": "編輯策略",
+    "layout": "主頁面佈局",
+    "layoutEdit": "編輯主頁面佈局",
+    "schools": "學校",
+    "schoolDetail": "學校詳情",
+    "joinSchool": "加入學校",
+    "grants": "委託管理",
+    "acceptGrant": "接受委託",
+    "subaccounts": "子帳戶",
+    "devices": "裝置追蹤",
+    "plugins": "外掛程式管理",
+    "health": "檔案健檢",
+    "backup": "設定備份",
+    "snapshots": "資料復原",
+    "profile": "使用者中心",
+    "security": "帳號安全",
+    "quickCreate": "快速建立資源",
+    "importArchive": "匯入檔案",
+    "exams": "考試安排",
+    "privacy": "隱私政策",
+    "terms": "使用者條款",
+    "suspended": "帳號已被凍結",
+    "adminAccounts": "帳號管理",
+    "adminAudit": "登入稽核",
+    "notify": "班級通知"
+  },
   "pages": {
     "backup": {
       "selectClassesToExport": "選擇要匯出的班級",
@@ -1862,7 +1909,12 @@
   "common": {
     "siteName": "MornheIsland 莫寧島",
     "defaultTitle": "MornheIsland 莫寧島 - ClassIsland / Class Widgets 2 集控平台｜電子課表集控 · 外掛程式分發 · 終端管理 · 班級管理",
-    "version": "版本"
+    "version": "版本",
+    "cancel": "取消",
+    "confirm": "確定",
+    "save": "儲存",
+    "delete": "刪除",
+    "close": "關閉"
   },
   "sidebar": {
     "brandSubtitle": "莫寧島 · 集控平台",
@@ -1899,7 +1951,9 @@
       "snapshots": "資料復原",
       "profile": "使用者中心",
       "security": "帳號安全",
-      "layout": "主頁面佈局"
+      "layout": "主頁面佈局",
+      "adminAccounts": "帳號管理",
+      "adminAudit": "登入稽核"
     }
   },
   "dashboard": {
@@ -1958,6 +2012,10 @@
     "agreePrefix": "登入即表示同意",
     "delegateHint": "已有其他使用者向您委託班級？",
     "delegateLink": "透過委託方式登入",
+    "verify": "驗證",
+    "and": "與",
+    "dataNotShared": "。不同登入方式資料不互通。",
+    "subAccountHint": "子帳號由您的班級/學校主帳號建立，登入名形如 子帳戶名{'@'}主帳號名，密碼請向對方索取。",
     "errors": {
       "redirecting": "正在重新導向⋯",
       "loginFailed": "登入失敗，請稍後再試",

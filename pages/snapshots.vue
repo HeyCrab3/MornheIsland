@@ -56,9 +56,8 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ title: "数据恢复", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.snapshots" });
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
 

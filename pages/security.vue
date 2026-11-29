@@ -303,9 +303,8 @@ import QrcodeVue from "qrcode.vue";
 import { Key } from "@element-plus/icons-vue";
 import api from "@/util/api";
 
-definePageMeta({ title: "账号安全", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.security" });
 
 const loading = ref(false);
 const overview = ref<any>(null);

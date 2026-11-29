@@ -516,9 +516,8 @@
 import { Search, Upload, Grid, Plus, Collection, MagicStick, Link, Refresh } from "@element-plus/icons-vue";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 
-definePageMeta({ title: "插件管理", protected: true });
-
 const { t } = useI18n();
+definePageMeta({ protected: true, title: "pageTitle.plugins" });
 
 const tab = ref<"market" | "local" | "profile" | "compliance">("market");
 
