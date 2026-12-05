@@ -52,7 +52,9 @@
 
 <script setup lang="ts">
 const { t } = useI18n();
-definePageMeta({ protected: true, title: "pageTitle.policyEdit" });
+definePageMeta({
+  // （2026-12-05 19:18）编辑器要宽屏：进页面时自动收起二级栏
+  wide: true, protected: true, title: "pageTitle.policyEdit" });
 
 // label/desc 存 i18n key，显示时再 t()，保证 no_prefix 切换语言后标签会更新
 const policyFields = [

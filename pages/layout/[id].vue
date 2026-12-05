@@ -18,6 +18,35 @@
           </div>
         </div>
 
+        <!-- （2026-12-05 23:58）实时预览：结构 + 设置值的近似渲染，点组件直接进设置，
+             拖动能调顺序。真像素级渲染要靠客户端插件运行时，网页端拿不到。 -->
+        <div class="le-panel le-preview">
+          <div class="le-panel-head le-preview-head">
+            实时预览
+            <div class="le-preview-ctl">
+              <span class="le-preview-zoom">{{ Math.round(previewScale * 100) }}%</span>
+              <el-slider
+                v-model="previewScale"
+                class="le-preview-slider"
+                :min="0.6"
+                :max="1.6"
+                :step="0.1"
+                size="small"
+              />
+            </div>
+          </div>
+          <LayoutPreview
+            :lines="lines"
+            :scale="previewScale"
+            :active-line="selected"
+            :active-child="activeChildIndex"
+            :override="previewOverride"
+            @select="onPreviewSelect"
+            @reorder-child="onPreviewReorderChild"
+            @reorder-line="onPreviewReorderLine"
+          />
+        </div>
+
         <el-row :gutter="14">
           <el-col :span="9">
             <div class="le-panel">
@@ -303,7 +332,9 @@ import api from "@/util/api";
 import { componentName, isBuiltin, shortGuid, BUILTIN_COMPONENTS } from "@/composables/useCiComponents";
 
 const { t } = useI18n();
-definePageMeta({ protected: true, title: "pageTitle.layoutEdit" });
+definePageMeta({
+  // （2026-12-05 19:18）编辑器要宽屏：进页面时自动收起二级栏
+  wide: true, protected: true, title: "pageTitle.layoutEdit" });
 
 const route = useRoute();
 const id = route.params.id as string;
@@ -372,6 +403,49 @@ function move(arr: any[], iRaw: number | string, delta: number) {
   arr.splice(j, 0, item);
   if (selected.value === i) selected.value = j;
   else if (selected.value === j) selected.value = i;
+}
+
+// ── 预览与列表的双向联动 ────────────────────────────────────────────────────
+// （2026-12-05 23:58）预览里点组件 = 选中所在行并打开它的设置；拖动 = 直接改顺序。
+const previewScale = ref(1);
+const activeChildIndex = ref<number | null>(null);
+
+/** 抽屉里未提交的草稿值 → 预览即时跟着变（真正的「边改边看」） */
+const previewOverride = computed(() => {
+  if (!settingsOpen.value) return null;
+  if (selected.value === null || activeChildIndex.value === null) return null;
+  const settings: Record<string, any> = {};
+  for (const f of fields.value) {
+    const key = String(f.jsonName || f.name || "");
+    if (!key) continue;
+    settings[key] = draft[key];
+  }
+  if (!Object.keys(settings).length) return null;
+  return { line: selected.value, child: activeChildIndex.value, settings };
+});
+
+function onPreviewSelect(lineIndex: number, childIndex: number) {
+  if (lineIndex < 0 || !lines.value[lineIndex]) return;
+  selected.value = lineIndex;
+  if (childIndex >= 0) editSettings(childIndex);
+  else activeChildIndex.value = null;
+}
+
+function onPreviewReorderChild(lineIndex: number, from: number, to: number) {
+  const kids = lines.value[lineIndex]?.Children;
+  if (!Array.isArray(kids)) return;
+  if (from === to || from < 0 || to < 0 || from >= kids.length || to >= kids.length) return;
+  const [item] = kids.splice(from, 1);
+  kids.splice(to, 0, item);
+}
+
+function onPreviewReorderLine(from: number, to: number) {
+  const arr = lines.value;
+  if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return;
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+  if (selected.value === from) selected.value = to;
+  else if (selected.value === to) selected.value = from;
 }
 
 function addLine() {
@@ -469,6 +543,7 @@ function pickComponent(raw: string) {
   const line = lines.value[selected.value]
   if (!Array.isArray(line.Children)) line.Children = []
   line.Children.push(newChild(guid))
+  activeChildIndex.value = line.Children.length - 1 // 预览里高亮刚加的那个
   pickerOpen.value = false
   pickerManual.value = ""
   ElMessage.success(`已添加：${componentName(guid)}`)
@@ -481,7 +556,9 @@ function moveChild(ciRaw: number | string, delta: number) {
 
 function removeChild(ciRaw: number | string) {
   if (selected.value === null) return;
-  lines.value[selected.value].Children.splice(Number(ciRaw), 1);
+  const ci = Number(ciRaw)
+  lines.value[selected.value].Children.splice(ci, 1);
+  if (activeChildIndex.value === ci) activeChildIndex.value = null
 }
 
 const settingsOpen = ref(false);
@@ -623,6 +700,7 @@ function editSettings(ciRaw: number | string) {
   const ci = Number(ciRaw);
   const child = lines.value[selected.value].Children[ci];
   editingChildIndex = ci;
+  activeChildIndex.value = ci; // 预览里同步高亮这个组件
   editingId.value = String(child?.Id || "");
   settingsText.value = JSON.stringify(child?.Settings ?? null, null, 2);
   settingsOpen.value = true;
@@ -737,6 +815,29 @@ onMounted(async () => {
   border-radius: 10px;
   padding: 10px;
   min-height: 120px;
+}
+/* （2026-12-05 23:58）实时预览面板 */
+.le-preview {
+  margin-bottom: 14px;
+  min-height: 0;
+}
+.le-preview-head {
+  gap: 10px;
+}
+.le-preview-ctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.le-preview-zoom {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  min-width: 38px;
+  text-align: right;
+}
+.le-preview-slider {
+  width: 150px;
 }
 .le-panel-head {
   display: flex;

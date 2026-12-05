@@ -7,5 +7,7 @@
 </template>
 <script setup lang="ts">
 const { t } = useI18n();
-definePageMeta({ protected: true, title: "pageTitle.timelayoutEdit" });
+definePageMeta({
+  // （2026-12-05 19:18）编辑器要宽屏：进页面时自动收起二级栏
+  wide: true, protected: true, title: "pageTitle.timelayoutEdit" });
 </script>
