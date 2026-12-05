@@ -4,7 +4,47 @@
     "body": "由於您違反了我們的《使用條款》，您使用 MornheIsland 的權限已被限制。您可以匯出您的資料或就此提出申訴。",
     "loading": "請稍候",
     "normalTitle": "您是怎麼來到這裡的？",
-    "normalBody": "您的帳號狀態正常。點擊確定回到主控台首頁，或點擊取消留在這裡。"
+    "normalBody": "您的帳號狀態正常。點擊確定回到主控台首頁，或點擊取消留在這裡。",
+    "extra": {
+      "activeTitle": "帳號狀態正常",
+      "activeSubtitle": "你看到這個頁面，通常是因為先前的限制已經解除，或者你直接開啟了這個位址。",
+      "frozenTitle": "帳號處於唯讀狀態",
+      "frozenSubtitle": "你的帳號被暫時凍結：仍然可以檢視與匯出自己的內容，但不能修改任何東西。",
+      "bannedSubtitle": "你的帳號已被限制使用。下面寫明了原因與處理時間；如果你認為這是誤判，可以在下方提交申訴。",
+      "metaAccount": "帳號",
+      "metaStatus": "狀態",
+      "metaReason": "原因",
+      "metaAt": "處理時間",
+      "metaExpires": "到期時間",
+      "reasonEmpty": "管理員沒有填寫具體原因。可以提交申訴詢問。",
+      "expiresNever": "未設定期限（需要人工解除）",
+      "expiresInHours": "還剩約 {n} 小時",
+      "expiresInDays": "還剩約 {n} 天",
+      "expiresPast": "已到期，重新整理即可恢復",
+      "backHome": "返回控制台",
+      "logout": "登出",
+      "logoutConfirm": "登出後需要重新用 CrabCity 或智教聯盟登入。確定登出嗎？",
+      "copyId": "複製帳號 ID",
+      "copied": "已複製",
+      "copyFailed": "複製失敗，請手動選取",
+      "loadFailed": "讀取帳號狀態失敗",
+      "subAccountHint": "這是子帳號，帳號狀態由主帳號統一管理。申訴會同時通知主帳號的持有人。",
+      "appealTitle": "提交申訴",
+      "appealHint": "把當時在做什麼、為什麼認為這是誤判寫清楚，能明顯提高處理速度。請勿貼上密碼或權杖。",
+      "appealPlaceholder": "例如：11 月 30 日晚上我在給班級下發課表，可能是短時間重複呼叫了介面，並非惡意刷取。",
+      "appealContact": "聯絡方式（可選）",
+      "appealContactHint": "QQ / 電子郵件，方便我們回訪",
+      "appealSubmit": "提交申訴",
+      "appealSent": "申訴已提交",
+      "appealTooShort": "請至少寫 10 個字",
+      "submitFailed": "提交失敗，請稍後再試",
+      "appealPending": "申訴已提交，等待處理",
+      "appealPendingHint": "處理結果會顯示在這一頁，也可以過一會兒點「重新檢查」。",
+      "appealApproved": "申訴已通過",
+      "appealRejected": "申訴未通過",
+      "appealNoReply": "管理員沒有留下說明。",
+      "recheck": "重新檢查"
+    }
   },
   "pageTitle": {
     "dashboard": "儀表板",
@@ -44,7 +84,11 @@
     "suspended": "帳號已被凍結",
     "adminAccounts": "帳號管理",
     "adminAudit": "登入稽核",
-    "notify": "班級通知"
+    "notify": "班級通知",
+    "deviceDetail": "裝置詳情",
+    "subaccountDetail": "子帳戶詳情",
+    "adminAppeals": "帳號申訴",
+    "developer": "開發者"
   },
   "pages": {
     "backup": {
@@ -301,7 +345,22 @@
           "presetDrawerTitle": "下發設定 - {name}",
           "stepDownloadDesc": "點擊下方「下載設定檔」按鈕，下載 {name} 的集控設定檔",
           "stepInstallDesc": "開啟 {name} 的 ClassIsland 應用程式設定，點擊右上角三個點，選擇「加入管理」，選取剛剛下載的設定檔，點擊「確定」",
-          "upgradeSuccess": "已升級為「{name}」：{classes} 個班、{resources} 項共用資源、{devices} 台裝置"
+          "upgradeSuccess": "已升級為「{name}」：{classes} 個班、{resources} 項共用資源、{devices} 台裝置",
+          "searchPlaceholder": "搜尋班級名稱、識別碼或機構",
+          "allOrgs": "全部機構",
+          "onlyIncomplete": "只看未配齊",
+          "showing": "顯示 {n} / {total} 個",
+          "statTotal": "班級總數",
+          "statReady": "資源已配齊",
+          "statMissing": "待補資源",
+          "statOrgs": "涉及機構",
+          "resClassplan": "課表",
+          "resTimelayout": "時間表",
+          "resSubjects": "科目",
+          "resPolicy": "策略",
+          "viaGrant": "受託",
+          "noMatch": "沒有符合條件的班級",
+          "refresh": "重新整理"
         }
       },
       "id": {
@@ -346,7 +405,55 @@
           "linkBeforeDeployAfter": "後再下發設定",
           "classIdCopied": "已複製班級 ID：{id}",
           "saveMissingBefore": "請先關聯：",
-          "saveMissingAfter": "（策略可選）"
+          "saveMissingAfter": "（策略可選）",
+          "subtitle": "一個班級一份設定：資源、裝置與學校歸屬都在這裡。",
+          "tabOverview": "總覽",
+          "tabResources": "資源關聯",
+          "tabDevices": "裝置管理",
+          "tabSchool": "學校",
+          "ovResources": "關聯資源",
+          "ovDevices": "裝置",
+          "ovSchool": "所屬學校",
+          "ovNoSchool": "還沒有加入學校",
+          "ovResourceReady": "必填資源已配齊",
+          "ovResourceMissing": "還缺 {n} 項必填資源",
+          "ovDeviceHint": "線上數量 / 全部裝置",
+          "ovDeviceOnline": "線上 {online} / {total}",
+          "ovSchoolRole": "身分：{role}",
+          "ovSchoolOpen": "開啟學校",
+          "ovQuick": "快速操作",
+          "ovIdentity": "班級 ID：{id}",
+          "ovMissingTitle": "這個班級還不能派送設定",
+          "ovMissingAfter": "，補齊後就能在「裝置管理」裡下載設定檔了。",
+          "noResourceYet": "這個類型還沒有建立資源，先去資源庫新建一個。",
+          "deviceTitle": "這個班級的裝置",
+          "deviceEmpty": "還沒有裝置",
+          "deviceEmptyHint": "在教室電腦上匯入設定檔、或開啟 gRPC 集控之後，裝置會自動出現在這裡。",
+          "colStatus": "狀態",
+          "colMac": "MAC",
+          "colLastSeen": "最近心跳",
+          "colPlugins": "外掛",
+          "online": "線上",
+          "offline": "離線",
+          "pushNotify": "發通知",
+          "pushData": "重新整理資料",
+          "pushRestart": "重新啟動",
+          "restartConfirm": "讓這台裝置重新啟動 ClassIsland？未儲存的變更會遺失。",
+          "restartSent": "已送出重新啟動指令",
+          "dataUpdatedSent": "已通知客戶端重新整理資料",
+          "notifyTitle": "給這台裝置發通知",
+          "notifyContent": "通知內容",
+          "notifyDuration": "停留秒數",
+          "notifyEmergency": "緊急（紅色橫幅）",
+          "notifyTopmost": "置頂顯示",
+          "notifySpeech": "語音朗讀",
+          "notifySend": "送出",
+          "sentTo": "已發給 {n} 台裝置",
+          "sendFailed": "送出失敗",
+          "schoolAll": "全部學校",
+          "schoolHint": "同一學校下的班級可以共享資源、統一綁定裝置與策略，之後還能批次派送。",
+          "schoolGo": "去學校管理",
+          "schoolUpgrade": "在班級管理裡升級"
         }
       },
       "thirdParty": {
@@ -466,6 +573,36 @@
         "pluginsFetched": "已取得 {count} 個外掛",
         "restartConfirm": "確定要讓「{name}」重新啟動 ClassIsland 嗎？",
         "restartDispatched": "已下發重啟（{sent} 台）"
+      },
+      "detail": {
+        "title": "裝置詳情",
+        "online": "線上",
+        "offline": "離線",
+        "openClass": "開啟班級",
+        "notFound": "找不到這台裝置",
+        "notFoundHint": "它可能已經解除綁定，或者從來沒有接入過 gRPC 集控。",
+        "goBack": "返回裝置列表",
+        "offlineHint": "裝置目前離線（教室電腦關機或沒連上網路），遠端操作暫時不可用。",
+        "driftTitle": "歸屬可能有變化",
+        "infoTitle": "連線資訊",
+        "cuid": "裝置 CUID",
+        "classLabel": "所屬班級",
+        "identityLabel": "回報標識",
+        "mac": "MAC 位址",
+        "firstSeen": "首次接入",
+        "lastSeen": "最近心跳",
+        "actions": "遠端操作",
+        "notify": "傳送通知",
+        "notifyTitle": "給這台裝置發通知",
+        "dataUpdated": "重新整理資料",
+        "queryPlugins": "查詢外掛",
+        "restart": "重新啟動客戶端",
+        "plugins": "已裝外掛",
+        "pluginsUpdatedAt": "上次查詢",
+        "noPlugins": "還沒有查詢過外掛",
+        "pluginName": "名稱",
+        "pluginVersion": "版本",
+        "pluginAuthor": "作者"
       }
     },
     "exams": {
@@ -1025,7 +1162,29 @@
         "confirmNext": "確認，下一步",
         "saved": "資源已儲存！",
         "bindToClass": "綁定至班級",
-        "backToResources": "返回資源庫"
+        "backToResources": "返回資源庫",
+        "modeChat": "AI 對話",
+        "modeImage": "上傳圖片",
+        "chatPlaceholder": "說說你要建什麼，例如「照這張課表建一份，上午四節課」；也可以直接描述作息",
+        "chatSend": "傳送",
+        "chatThinking": "正在思考…",
+        "chatAttach": "附件",
+        "chatAttachHint": "圖片會走 OCR，文字檔直接讀",
+        "chatNewSession": "新對話",
+        "chatCreated": "本次已建立",
+        "chatOpen": "開啟",
+        "chatTooBig": "檔案太大了，最大 12MB",
+        "chatEmptyAttachment": "這個檔案裡沒讀到內容",
+        "chatUploadFailed": "附件上傳失敗",
+        "chatAttachmentOnly": "（已上傳附件，請據此幫我建立）",
+        "chatFailed": "AI 暫時沒回應，請稍後重試",
+        "created_classplan": "課表",
+        "created_timelayout": "時間表",
+        "created_subjects": "科目",
+        "created_policy": "策略",
+        "created_layout": "佈局",
+        "created_class": "班級",
+        "chatUpdated": "本次已更新"
       }
     },
     "schools": {
@@ -1060,7 +1219,17 @@
           "createHintBefore": "建立後您即為該校的",
           "createHintAfter": "，可產生邀請連結讓其他電教委員加入，也能把學校級資源統一分配給各班。",
           "createNameHint": "若該名稱已被其他帳號使用，需透過邀請連結加入對方學校，不會自動合併兩所學校。",
-          "createdSchool": "已建立「{name}」"
+          "createdSchool": "已建立「{name}」",
+          "statTotal": "學校數",
+          "statOwned": "我建立的",
+          "statClasses": "班級合計",
+          "statDevices": "裝置（在線/全部）",
+          "searchPlaceholder": "搜尋學校名稱",
+          "showing": "顯示 {n} / {total} 所",
+          "metricClasses": "個班級",
+          "metricDevices": "台裝置",
+          "metricOnline": "在線",
+          "noMatch": "沒有符合的學校"
         }
       },
       "join": {
@@ -1229,7 +1398,8 @@
           "deleteConfirm": "確定刪除空學校「{name}」？刪除後邀請連結與成員關係一併失效。",
           "notifiedRefresh": "已通知 {n} 台裝置重新拉取設定",
           "pluginDelivered": "已下發至 {sent} 台裝置",
-          "pluginRejected": "（{n} 台不在本範圍內已忽略）"
+          "pluginRejected": "（{n} 台不在本範圍內已忽略）",
+          "subtitle": "校內班級共享資源，裝置與通知也能統一處理。"
         }
       }
     },
@@ -1421,6 +1591,28 @@
         "deleteConfirmHint": "刪除「{name}」將撤銷其權限並終止已登入的工作階段，同時刪除該子帳號。此操作無法復原。",
         "copyText": "登入名稱：{login}\n密碼：{password}\n登入網址：{url}",
         "daysLabel": "{d} 天"
+      },
+      "detail": {
+        "title": "子帳戶詳情",
+        "notFound": "找不到這個子帳戶",
+        "notFoundHint": "它可能已經被刪除，或者屬於別的帳號。",
+        "goBack": "返回子帳戶列表",
+        "infoTitle": "基本資訊",
+        "displayName": "顯示名稱",
+        "status": "狀態",
+        "neverExpires": "長期有效",
+        "neverLoggedIn": "還沒登入過",
+        "createdAt": "建立時間",
+        "mfa": "兩步驗證",
+        "mfaOn": "已開兩步驗證",
+        "mfaOff": "未開啟",
+        "mfaOnDetail": "動態碼 {totp} · 通行金鑰 {n} 把",
+        "mfaTotp": "已開啟",
+        "actions": "帳號操作",
+        "actionsHint": "停用會立刻把該子帳戶所有已登入的工作階段踢下線；重設密碼後舊密碼立即失效。這些操作都需要再驗證一次。",
+        "capsTitle": "能力位",
+        "noCaps": "沒有任何能力位",
+        "noClasses": "還沒有分配班級"
       }
     },
     "subjects": {
@@ -1439,6 +1631,115 @@
       "notFoundTitle": "頁面未找到",
       "notFoundDesc": "抱歉，您造訪的頁面不存在。",
       "goHome": "帶我回家！"
+    },
+    "admin": {
+      "appeals": {
+        "title": "帳號申訴",
+        "subtitle": "被封禁或凍結的使用者在 /suspended 提交的申訴會出現在這裡。批准會立刻把帳號恢復為正常。",
+        "refresh": "重新整理",
+        "noPermission": "沒有管理員權限",
+        "noPermissionHint": "這個頁面只對 JWT 裡帶 admin: true 的帳號開放。",
+        "statPending": "待處理",
+        "statApproved": "已批准",
+        "statRejected": "已駁回",
+        "statAll": "全部",
+        "empty": "這裡還沒有申訴",
+        "colAccount": "帳號",
+        "colStatus": "目前狀態",
+        "colMessage": "申訴內容",
+        "colState": "處理狀態",
+        "colTime": "提交時間",
+        "colActions": "操作",
+        "contact": "聯絡方式：",
+        "handle": "處理",
+        "view": "檢視",
+        "statePending": "待處理",
+        "stateApproved": "已批准",
+        "stateRejected": "已駁回",
+        "dialogTitle": "申訴詳情",
+        "appealStatus": "申訴時狀態",
+        "appealReason": "申訴時原因",
+        "replyLabel": "回覆使用者（會顯示在 /suspended 上）",
+        "replyPlaceholder": "說明處理結果或補充理由，可以留空。",
+        "approveHint": "「批准並恢復」會把帳號立刻改回正常狀態並清掉封禁理由；「駁回」只結案，帳號狀態不變。",
+        "handledBy": "處理人：",
+        "approve": "批准並恢復",
+        "reject": "駁回",
+        "close": "關閉",
+        "approveConfirm": "確定批准 {name} 的申訴並恢復帳號嗎？恢復後如果想再限制，需要去「帳號管理」重新設定。",
+        "restoreFailed": "申訴已批准，但帳號恢復失敗（可能帳號已被刪除）",
+        "done": "已處理",
+        "failed": "處理失敗",
+        "reauthTitle": "需要重新驗證",
+        "reauthHint": "處理申訴會改動別人的帳號狀態，請再驗證一次"
+      }
+    },
+    "developer": {
+      "title": "開發者",
+      "subtitle": "用個人存取權杖把莫寧島接進你自己的 AI 助手或腳本裡。",
+      "refresh": "重新整理",
+      "beta": "測試中",
+      "mcpNote": "莫寧島提供 MCP（Model Context Protocol）服務。在支援 MCP 的 AI 客戶端裡填上下面這個位址和一枚權杖，它就能讀寫你的課表、時間表、科目與班級，也能給教室發通知。",
+      "endpoint": "MCP 位址",
+      "copy": "複製",
+      "copiedEndpoint": "位址已複製",
+      "copiedSnippet": "設定已複製",
+      "copyConfig": "複製這份設定",
+      "clientDesktopHint": "寫進 claude_desktop_config.json（Windows 在 %APPDATA%\\Claude\\，macOS 在 ~/Library/Application Support/Claude/），然後完全退出並重新啟動 Claude Desktop。",
+      "clientCursorHint": "寫進 ~/.cursor/mcp.json（或專案裡的 .cursor/mcp.json），在 Cursor 的 MCP 面板裡能看到 mornheisland 就成功了。",
+      "clientCliHint": "在終端機裡執行一次即可。之後在 Claude Code 裡用 /mcp 可以看到連線狀態。",
+      "scopeTitle": "這枚權杖能做什麼",
+      "scopeRead": "唯讀權杖：查看資源、班級、裝置與平台概況，讀課表會翻譯成「週幾第幾節上什麼」。",
+      "scopeWrite": "寫入權杖：在唯讀之上，還能建立與修改時間表、科目、課表，綁定班級，以及給教室發通知。",
+      "scopeBlocked": "兩者都不能：重新啟動客戶端、刪除資源、修改策略、帳號類操作。這些請在主控台手動完成。",
+      "faqTitle": "常見問題",
+      "faqToken": "權杖只在建立時顯示一次，之後只能看到前綴。丟了就新建一枚，然後把舊的撤銷。",
+      "faqBanned": "帳號被封禁或凍結時，權杖會同時失效 —— 不會出現「帳號被封了 AI 還在操作」的情況。",
+      "faqSub": "子帳號也能建權杖，權限跟隨子帳號自己的範圍：看不到的班級，權杖也看不到。",
+      "tokens": "存取權杖",
+      "createToken": "新建權杖",
+      "empty": "還沒有存取權杖。新建一枚就能開始用。",
+      "colName": "名稱",
+      "colScope": "權限",
+      "colCreated": "建立時間",
+      "colLastUsed": "最近使用",
+      "colStatus": "狀態",
+      "colActions": "操作",
+      "scopeReadShort": "唯讀",
+      "scopeWriteShort": "讀寫",
+      "statusActive": "有效",
+      "statusRevoked": "已撤銷",
+      "statusExpired": "已過期",
+      "neverUsed": "從未使用",
+      "revoke": "撤銷",
+      "revoked": "已撤銷",
+      "createTitle": "新建存取權杖",
+      "name": "名稱",
+      "namePlaceholder": "例如：我的 Claude、家裡的腳本",
+      "scope": "權限範圍",
+      "scopeReadOption": "唯讀（建議先試這個）",
+      "scopeWriteOption": "讀寫",
+      "scopeHint": "讀寫權杖等於把「改課表」的能力交給對方，只在你信任這個客戶端時使用。",
+      "expiry": "有效期",
+      "expiry30": "30 天",
+      "expiry90": "90 天",
+      "expiry365": "一年",
+      "expiryNever": "長期（手動撤銷）",
+      "cancel": "取消",
+      "create": "建立",
+      "createFailed": "建立權杖失敗",
+      "createdTitle": "權杖已建立",
+      "createdWarning": "這串權杖只會顯示這一次，請立刻複製保存。關掉這個視窗後就再也看不到了。",
+      "copiedToken": "權杖已複製",
+      "createdHint": "把它填進上面任意一份設定裡的 Authorization 處即可。",
+      "savedIt": "我已經保存好了",
+      "copyFailed": "複製失敗，請手動選取複製",
+      "loadFailed": "讀取權杖列表失敗",
+      "reauthCreate": "建立存取權杖需要重新驗證帳號",
+      "reauthRevoke": "撤銷存取權杖需要重新驗證帳號",
+      "revokeTitle": "撤銷權杖",
+      "revokeConfirm": "撤銷「{name}」之後，正在使用它的客戶端會立刻失去存取權限。確定嗎？",
+      "revokeFailed": "撤銷失敗"
     }
   },
   "components": {
@@ -1953,10 +2254,28 @@
       "security": "帳號安全",
       "layout": "主頁面佈局",
       "adminAccounts": "帳號管理",
-      "adminAudit": "登入稽核"
+      "adminAudit": "登入稽核",
+      "developer": "開發者"
     }
   },
   "dashboard": {
+    "todo": {
+      "title": "待處理",
+      "hint": "依你帳號下的班級與裝置統計",
+      "empty": "都設定好了，沒有需要處理的事項",
+      "classesWithoutPlan": "{count} 個班級還沒設定課表",
+      "classesWithoutPlanDesc": "學生端會顯示空白課表，去班級裡分配一份就行",
+      "classesWithoutPolicy": "{count} 個班級還沒設定策略",
+      "classesWithoutPolicyDesc": "沒有策略時學生端可以自由修改設定",
+      "devicesOffline": "{count} 台集控裝置離線",
+      "devicesOfflineDesc": "裝置關機或沒連上網路都會算離線",
+      "startFirst": "先建立一個班級",
+      "startFirstDesc": "建好班級就能設定課表、綁定裝置了"
+    },
+    "overview": {
+      "title": "概況",
+      "platformLine": "全站 {users} 位使用者 · {classes} 個班級 · {schools} 個機構 · {resources} 份資源 · 裝置 {online}/{total}"
+    },
     "title": "儀表板",
     "subtitle": "在這裡查看目前帳號下關聯的資源狀況。",
     "platformOverview": "平台總覽",
@@ -2142,5 +2461,174 @@
   "config": {
     "pwaName": "MornheIsland · 莫寧島",
     "pwaDescription": "ClassIsland 集控服務"
+  },
+  "nav": {
+    "groups": {
+      "home": "主頁",
+      "resources": "教學資源",
+      "org": "組織管理",
+      "ops": "集控運維",
+      "admin": "管理",
+      "account": "帳號"
+    },
+    "items": {
+      "adminAccounts": "帳號管理",
+      "adminAudit": "登入稽核",
+      "adminAppeals": "帳號申訴"
+    },
+    "menu": "主導航",
+    "appearance": "外觀設定",
+    "appearanceWallpaper": "桌布",
+    "appearanceUpload": "選擇圖片",
+    "appearanceClear": "清除桌布",
+    "appearanceHint": "圖片只儲存在這台電腦的瀏覽器裡，不會上傳。",
+    "appearanceBlur": "高斯模糊強度",
+    "appearanceOpacity": "容器不透明度",
+    "appearanceSmooth": "流暢模式",
+    "appearanceSmoothHint": "關閉模糊並把容器恢復為不透明，低配電腦建議開啟。",
+    "appearanceFailed": "圖片讀取失敗",
+    "collapse": "收合次選單",
+    "expand": "展開次選單",
+    "language": "語言",
+    "allMenu": "全部選單",
+    "appearanceLiquid": "液態玻璃",
+    "appearanceLiquidHint": "在毛玻璃上再疊一層飽和度與掠射高光，觀感更接近 macOS 的玻璃；低配裝置建議關掉。",
+    "appearanceQuota": "這張圖太大，瀏覽器存不下：現在能看到，但重新整理後會遺失。換一張小一點的圖吧。"
+  },
+  "tour": {
+    "common": {
+      "next": "下一步",
+      "prev": "上一步",
+      "done": "開始使用",
+      "replay": "功能導覽",
+      "none": "這個頁面還沒有導覽，去「主頁」或「班級管理」看看？"
+    },
+    "dashboard": {
+      "s1": {
+        "title": "歡迎使用莫寧島",
+        "desc": "這是一套 ClassIsland 集控台：一份課表、一套策略，可以同時下發給很多間教室。花一分鐘看看各塊是做什麼的。"
+      },
+      "s2": {
+        "title": "頂部導覽",
+        "desc": "「主頁 / 教學資源 / 組織管理 / 集控維運 / 管理」是五個大區。右邊地球圖示切語言，月亮切深色，頭像裡是帳號安全與外觀設定。"
+      },
+      "s3": {
+        "title": "二級選單",
+        "desc": "當前大區下的具體頁面都在左邊。編課表這類寬頁面，它會自動收起給畫布讓地方；點底部箭頭可以手動收起或展開。"
+      },
+      "s4": {
+        "title": "待處理",
+        "desc": "這裡只列「還差什麼」：沒有課表的班級、掉線的裝置、沒配策略的班級。點一行直接跳到對應頁面。"
+      },
+      "s5": {
+        "title": "概況",
+        "desc": "上半部分是你帳號內的資產統計，底部一行是全站聚合數（只統計數量，不含任何人的內容）。"
+      }
+    },
+    "classes": {
+      "s1": {
+        "title": "班級是集控的最小單位",
+        "desc": "一台教室機器靠「班級標識」認領自己屬於哪個班，課表、時間表、科目、策略都按班級下發。下面的示例資料只在導覽期間出現。"
+      },
+      "s2": {
+        "title": "四個數字",
+        "desc": "班級總數、資源已配齊、待補資源、涉及機構。「配齊」= 課表 / 時間表 / 科目三項都綁上了。"
+      },
+      "s3": {
+        "title": "搜尋與篩選",
+        "desc": "班級一多就按名字、標識、機構找；「只看未配齊」能直接篩出還要補資源的班。"
+      },
+      "s4": {
+        "title": "班級卡片",
+        "desc": "四個小標籤就是四類資源，綠色打勾是已綁定，灰色是沒綁。右側按鈕可以下載設定檔、改綁定、進詳情。"
+      },
+      "demoHint": "這是導覽裡的示例班級。建立真實班級後，這裡會顯示它真實的資源狀態。"
+    },
+    "classDetail": {
+      "s1": {
+        "title": "四個頁籤",
+        "desc": "總覽看狀態，資源關聯改綁定，裝置管理直接對這台機器下指令，學校看歸屬。"
+      },
+      "s2": {
+        "title": "總覽",
+        "desc": "四張卡：資源齊不齊、裝置線上幾台、屬於哪個學校、常用操作。缺必填資源時上面會有一條警告。"
+      },
+      "s3": {
+        "title": "右上角",
+        "desc": "複製班級 ID 給客戶端用；查看看板是這台機器將要顯示的大屏；發通知 QR 碼可以交給老師掃碼直接發通知。"
+      }
+    },
+    "devices": {
+      "s1": {
+        "title": "裝置追蹤",
+        "desc": "集控模式（gRPC）的機器會即時線上；只下載過設定檔、沒連集控的機器只能看到歷史訪問記錄，標為「靜態」。"
+      },
+      "s2": {
+        "title": "裝置卡片",
+        "desc": "每台機器顯示班級、CUID、MAC、最近一次心跳和已裝外掛。CUID 是客戶端唯一身份，產生設定檔時要用。"
+      },
+      "s3": {
+        "title": "裝置詳情",
+        "desc": "點「裝置詳情」進三級頁面：連線資訊、外掛清單，以及單獨發通知 / 重新整理資料 / 重啟。下面的示例裝置只是演示，不會真的發指令。"
+      },
+      "s4": {
+        "title": "線上統計",
+        "desc": "綠色數字是此刻真正連著集控伺服器的機器數量。離線不等於沒裝，也可能只是關機了。"
+      }
+    },
+    "quickcreate": {
+      "s1": {
+        "title": "AI 建立",
+        "desc": "不用打開編輯器，用一句話描述，AI 會呼叫介面把時間表、課表、班級建好，並寫進你的資源庫。"
+      },
+      "s2": {
+        "title": "兩種模式",
+        "desc": "「AI 對話」適合從零描述需求；「上傳圖片」適合把紙本課表、截圖轉成資料（先 OCR 再整理）。"
+      },
+      "s3": {
+        "title": "對話區",
+        "desc": "建好的資源會以卡片列在回覆下面，點「打開」直接跳過去。也可以接著說「把剛才那份課表週三改成物理」。"
+      },
+      "s4": {
+        "title": "輸入與附件",
+        "desc": "Enter 傳送，Shift + Enter 換行。可以拖入 txt / csv / 截圖，AI 會先讀附件內容再動手。"
+      }
+    },
+    "security": {
+      "s1": {
+        "title": "帳號安全",
+        "desc": "這裡管登入與驗證方式。莫寧島不保存密碼，登入走統一帳號，所以這裡只有「第二把鎖」。"
+      },
+      "s2": {
+        "title": "兩步驗證",
+        "desc": "動態碼和通行金鑰任一種開啟就算兩步驗證已開啟。刪資源、刪學校、撤銷委託這類操作會再要一次驗證。"
+      },
+      "s3": {
+        "title": "通行金鑰",
+        "desc": "用指紋 / Windows Hello / 手機解鎖代替輸動態碼，能抗釣魚。它綁定網域，在 localhost 上註冊的鑰匙在本站用不了。"
+      },
+      "s4": {
+        "title": "登入記錄",
+        "desc": "登入、驗證失敗、敏感操作都會留痕，標著「新 IP」的要留意。上面兩張卡可以一鍵下線其他裝置。"
+      }
+    },
+    "developer": {
+      "s1": {
+        "title": "開發者",
+        "desc": "莫寧島可以把課表能力開放給你的 AI 助手或腳本。這裡管兩件事：接入口、以及誰有權限進來。"
+      },
+      "s2": {
+        "title": "MCP 位址",
+        "desc": "把這一行填進 Claude Desktop、Cursor 或 Claude Code，配合一枚權杖就能連上。下面三種客戶端的設定可以直接複製。"
+      },
+      "s3": {
+        "title": "存取權杖",
+        "desc": "權杖就是給外部程式用的密碼：可以唯讀、可以限期、隨時撤銷。丟了只能重新建一枚。"
+      },
+      "s4": {
+        "title": "它能做什麼、不能做什麼",
+        "desc": "讀寫權杖能改課表、發通知；但重新啟動客戶端、刪除資源、改策略這些破壞性操作一律不開放。"
+      }
+    }
   }
 }

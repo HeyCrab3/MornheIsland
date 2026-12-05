@@ -44,10 +44,28 @@
       "snapshots": "数据恢复",
       "profile": "用户中心",
       "security": "账号安全",
-      "layout": "主页面布局"
+      "layout": "主页面布局",
+      "developer": "开发者"
     }
   },
   "dashboard": {
+    "todo": {
+      "title": "待处理",
+      "hint": "按你账号下的班级与设备统计",
+      "empty": "都配好了，没有需要处理的事项",
+      "classesWithoutPlan": "{count} 个班级还没配课程表",
+      "classesWithoutPlanDesc": "学生端会显示空课表，去班级里分配一份就行",
+      "classesWithoutPolicy": "{count} 个班级还没配策略",
+      "classesWithoutPolicyDesc": "没有策略时学生端可以自由修改设置",
+      "devicesOffline": "{count} 台集控设备离线",
+      "devicesOfflineDesc": "设备关机或没连上网络都会算离线",
+      "startFirst": "先创建一个班级",
+      "startFirstDesc": "建好班级就能配课程表、绑设备了"
+    },
+    "overview": {
+      "title": "概况",
+      "platformLine": "全站 {users} 位用户 · {classes} 个班级 · {schools} 个机构 · {resources} 份资源 · 设备 {online}/{total}"
+    },
     "title": "仪表盘",
     "subtitle": "在这里查看当前账号下关联的资源情况。",
     "platformOverview": "平台概览",
@@ -684,7 +702,47 @@
     "body": "由于您违反了我们的《使用条款》，您使用 MornheIsland 的权限已被限制。您可以导出您的数据或就此提出上诉。",
     "loading": "稍等片刻",
     "normalTitle": "你是怎么来到这里的？",
-    "normalBody": "您的账号状态正常。点击确定回到控制台首页，或者点击取消留在这里。"
+    "normalBody": "您的账号状态正常。点击确定回到控制台首页，或者点击取消留在这里。",
+    "extra": {
+      "activeTitle": "账号状态正常",
+      "activeSubtitle": "你看到这个页面，通常是因为之前的限制已经被解除，或者你直接打开了这个地址。",
+      "frozenTitle": "账号处于只读状态",
+      "frozenSubtitle": "你的账号被临时冻结：仍然可以查看和导出自己的内容，但不能修改任何东西。",
+      "bannedSubtitle": "你的账号已被限制使用。下面写明了原因与处理时间；如果你认为这是误判，可以在下方提交申诉。",
+      "metaAccount": "账号",
+      "metaStatus": "状态",
+      "metaReason": "原因",
+      "metaAt": "处理时间",
+      "metaExpires": "到期时间",
+      "reasonEmpty": "管理员没有填写具体原因。可以提交申诉询问。",
+      "expiresNever": "未设置期限（需要人工解除）",
+      "expiresInHours": "还剩约 {n} 小时",
+      "expiresInDays": "还剩约 {n} 天",
+      "expiresPast": "已到期，刷新即可恢复",
+      "backHome": "返回控制台",
+      "logout": "退出登录",
+      "logoutConfirm": "退出后需要重新用 CrabCity 或智教联盟登录。确定退出吗？",
+      "copyId": "复制账号 ID",
+      "copied": "已复制",
+      "copyFailed": "复制失败，请手动选中",
+      "loadFailed": "读取账号状态失败",
+      "subAccountHint": "这是子账户，账号状态由主账号统一管理。申诉会同时通知主账号的持有人。",
+      "appealTitle": "提交申诉",
+      "appealHint": "把当时在做什么、为什么认为这是误判写清楚，能显著提高处理速度。请勿粘贴密码或令牌。",
+      "appealPlaceholder": "例如：11 月 30 日晚上我在给班级下发课表，可能是短时间重复调用了接口，并非恶意刷取。",
+      "appealContact": "联系方式（可选）",
+      "appealContactHint": "QQ / 邮箱，方便我们回访",
+      "appealSubmit": "提交申诉",
+      "appealSent": "申诉已提交",
+      "appealTooShort": "请至少写 10 个字",
+      "submitFailed": "提交失败，请稍后再试",
+      "appealPending": "申诉已提交，等待处理",
+      "appealPendingHint": "处理结果会显示在这一页，也可以过一会儿点「重新检查」。",
+      "appealApproved": "申诉已通过",
+      "appealRejected": "申诉未通过",
+      "appealNoReply": "管理员没有留下说明。",
+      "recheck": "重新检查"
+    }
   },
   "pageTitle": {
     "dashboard": "仪表盘",
@@ -724,7 +782,11 @@
     "suspended": "账号已被冻结",
     "adminAccounts": "账号管理",
     "adminAudit": "登录审计",
-    "notify": "班级通知"
+    "notify": "班级通知",
+    "deviceDetail": "设备详情",
+    "subaccountDetail": "子账户详情",
+    "adminAppeals": "账号申诉",
+    "developer": "开发者"
   },
   "pages": {
     "backup": {
@@ -981,7 +1043,22 @@
           "presetDrawerTitle": "下发配置 - {name}",
           "stepDownloadDesc": "点击下方「下载配置文件」按钮，下载 {name} 的集控配置文件",
           "stepInstallDesc": "打开 {name} 的 ClassIsland 应用设置，点击右上角三个点，选择「加入管理」，选中刚刚下载的配置文件，点击「确定」",
-          "upgradeSuccess": "已升级为「{name}」：{classes} 个班、{resources} 项共享资源、{devices} 台设备"
+          "upgradeSuccess": "已升级为「{name}」：{classes} 个班、{resources} 项共享资源、{devices} 台设备",
+          "searchPlaceholder": "搜索班级名称、标识或机构",
+          "allOrgs": "全部机构",
+          "onlyIncomplete": "只看未配齐",
+          "showing": "显示 {n} / {total} 个",
+          "statTotal": "班级总数",
+          "statReady": "资源已配齐",
+          "statMissing": "待补资源",
+          "statOrgs": "涉及机构",
+          "resClassplan": "课表",
+          "resTimelayout": "时间表",
+          "resSubjects": "科目",
+          "resPolicy": "策略",
+          "viaGrant": "受托",
+          "noMatch": "没有符合条件的班级",
+          "refresh": "刷新"
         }
       },
       "id": {
@@ -1026,7 +1103,55 @@
           "linkBeforeDeployAfter": "后再下发配置",
           "classIdCopied": "已复制班级 ID：{id}",
           "saveMissingBefore": "请先关联：",
-          "saveMissingAfter": "（策略可选）"
+          "saveMissingAfter": "（策略可选）",
+          "subtitle": "一个班级一份配置：资源、设备与学校归属都在这里。",
+          "tabOverview": "总览",
+          "tabResources": "资源关联",
+          "tabDevices": "设备管理",
+          "tabSchool": "学校",
+          "ovResources": "关联资源",
+          "ovDevices": "设备",
+          "ovSchool": "所属学校",
+          "ovNoSchool": "还没有加入学校",
+          "ovResourceReady": "必填资源已配齐",
+          "ovResourceMissing": "还缺 {n} 项必填资源",
+          "ovDeviceHint": "在线数量 / 全部设备",
+          "ovDeviceOnline": "在线 {online} / {total}",
+          "ovSchoolRole": "身份：{role}",
+          "ovSchoolOpen": "打开学校",
+          "ovQuick": "快捷操作",
+          "ovIdentity": "班级 ID：{id}",
+          "ovMissingTitle": "这个班级还不能下发配置",
+          "ovMissingAfter": "，补齐后就能在「设备管理」里下载配置文件了。",
+          "noResourceYet": "这个类型还没有创建资源，先去资源库新建一个。",
+          "deviceTitle": "这个班级的设备",
+          "deviceEmpty": "还没有设备",
+          "deviceEmptyHint": "在教室电脑上导入配置文件、或开启 gRPC 集控之后，设备会自动出现在这里。",
+          "colStatus": "状态",
+          "colMac": "MAC",
+          "colLastSeen": "最近心跳",
+          "colPlugins": "插件",
+          "online": "在线",
+          "offline": "离线",
+          "pushNotify": "发通知",
+          "pushData": "刷新数据",
+          "pushRestart": "重启",
+          "restartConfirm": "让这台设备重启 ClassIsland？没保存的改动会丢失。",
+          "restartSent": "已发送重启指令",
+          "dataUpdatedSent": "已通知客户端刷新数据",
+          "notifyTitle": "给这台设备发通知",
+          "notifyContent": "通知内容",
+          "notifyDuration": "停留秒数",
+          "notifyEmergency": "紧急（红色横幅）",
+          "notifyTopmost": "置顶显示",
+          "notifySpeech": "语音播报",
+          "notifySend": "发送",
+          "sentTo": "已发给 {n} 台设备",
+          "sendFailed": "发送失败",
+          "schoolAll": "全部学校",
+          "schoolHint": "同一学校下的班级可以共享资源、统一绑定设备与策略，之后还能批量下发。",
+          "schoolGo": "去学校管理",
+          "schoolUpgrade": "在班级管理里升级"
         }
       },
       "thirdParty": {
@@ -1146,6 +1271,36 @@
         "pluginsFetched": "已获取 {count} 个插件",
         "restartConfirm": "确定让「{name}」重启 ClassIsland？",
         "restartDispatched": "已下发重启（{sent} 台）"
+      },
+      "detail": {
+        "title": "设备详情",
+        "online": "在线",
+        "offline": "离线",
+        "openClass": "打开班级",
+        "notFound": "找不到这台设备",
+        "notFoundHint": "它可能已经解绑，或者从来没有接入过 gRPC 集控。",
+        "goBack": "返回设备列表",
+        "offlineHint": "设备当前离线（教室电脑关机或没连上网），远程操作暂时不可用。",
+        "driftTitle": "归属可能有变化",
+        "infoTitle": "连接信息",
+        "cuid": "设备 CUID",
+        "classLabel": "所属班级",
+        "identityLabel": "上报标识",
+        "mac": "MAC 地址",
+        "firstSeen": "首次接入",
+        "lastSeen": "最近心跳",
+        "actions": "远程操作",
+        "notify": "发送通知",
+        "notifyTitle": "给这台设备发通知",
+        "dataUpdated": "刷新数据",
+        "queryPlugins": "查询插件",
+        "restart": "重启客户端",
+        "plugins": "已装插件",
+        "pluginsUpdatedAt": "上次查询",
+        "noPlugins": "还没有查询过插件",
+        "pluginName": "名称",
+        "pluginVersion": "版本",
+        "pluginAuthor": "作者"
       }
     },
     "exams": {
@@ -1705,7 +1860,29 @@
         "confirmNext": "确认，下一步",
         "saved": "资源已保存！",
         "bindToClass": "绑定到班级",
-        "backToResources": "返回资源库"
+        "backToResources": "返回资源库",
+        "modeChat": "AI 对话",
+        "modeImage": "上传图片",
+        "chatPlaceholder": "说说你要建什么，比如「照这张课表建一份，上午四节课」；也可以直接描述作息",
+        "chatSend": "发送",
+        "chatThinking": "正在思考…",
+        "chatAttach": "附件",
+        "chatAttachHint": "图片会走 OCR，文本文件直接读",
+        "chatNewSession": "新对话",
+        "chatCreated": "本次已创建",
+        "chatOpen": "打开",
+        "chatTooBig": "文件太大了，最大 12MB",
+        "chatEmptyAttachment": "这个文件里没读到内容",
+        "chatUploadFailed": "附件上传失败",
+        "chatAttachmentOnly": "（已上传附件，请据此帮我创建）",
+        "chatFailed": "AI 暂时没响应，请稍后重试",
+        "created_classplan": "课表",
+        "created_timelayout": "时间表",
+        "created_subjects": "科目",
+        "created_policy": "策略",
+        "created_layout": "布局",
+        "created_class": "班级",
+        "chatUpdated": "本次已更新"
       }
     },
     "schools": {
@@ -1740,7 +1917,17 @@
           "createHintBefore": "创建后您即为该校的",
           "createHintAfter": "，可以生成邀请链接让其他电教委员加入，也能把学校级的资源统一分配给各班。",
           "createNameHint": "若该名称已被其他账号使用，需通过邀请链接加入对方学校，不会自动合并两所学校。",
-          "createdSchool": "已创建「{name}」"
+          "createdSchool": "已创建「{name}」",
+          "statTotal": "学校数",
+          "statOwned": "我创建的",
+          "statClasses": "班级合计",
+          "statDevices": "设备（在线/全部）",
+          "searchPlaceholder": "搜索学校名称",
+          "showing": "显示 {n} / {total} 所",
+          "metricClasses": "个班级",
+          "metricDevices": "台设备",
+          "metricOnline": "在线",
+          "noMatch": "没有匹配的学校"
         }
       },
       "join": {
@@ -1909,7 +2096,8 @@
           "deleteConfirm": "确定删除空学校「{name}」？删掉后邀请链接和成员关系一起失效。",
           "notifiedRefresh": "已通知 {n} 台设备重新拉取配置",
           "pluginDelivered": "已下发到 {sent} 台设备",
-          "pluginRejected": "（{n} 台不在本范围内被忽略）"
+          "pluginRejected": "（{n} 台不在本范围内被忽略）",
+          "subtitle": "校内班级共享资源，设备与通知也能统一处理。"
         }
       }
     },
@@ -2101,6 +2289,28 @@
         "deleteConfirmHint": "删除「{name}」将撤销其权限并终止已登录会话，同时删除该子账户。此操作不可恢复。",
         "copyText": "登录名：{login}\n密码：{password}\n登录地址：{url}",
         "daysLabel": "{d} 天"
+      },
+      "detail": {
+        "title": "子账户详情",
+        "notFound": "找不到这个子账户",
+        "notFoundHint": "它可能已经被删除，或者属于别的账号。",
+        "goBack": "返回子账户列表",
+        "infoTitle": "基本信息",
+        "displayName": "显示名",
+        "status": "状态",
+        "neverExpires": "长期有效",
+        "neverLoggedIn": "还没登录过",
+        "createdAt": "创建时间",
+        "mfa": "两步验证",
+        "mfaOn": "已开两步验证",
+        "mfaOff": "未开启",
+        "mfaOnDetail": "动态码 {totp} · 通行密钥 {n} 把",
+        "mfaTotp": "已开启",
+        "actions": "账号操作",
+        "actionsHint": "停用会立刻把该子账户所有已登录的会话踢下线；重置密码后旧密码立即失效。这些操作都需要再验证一次。",
+        "capsTitle": "能力位",
+        "noCaps": "没有任何能力位",
+        "noClasses": "还没有分配班级"
       }
     },
     "subjects": {
@@ -2119,6 +2329,115 @@
       "notFoundTitle": "页面未找到",
       "notFoundDesc": "抱歉，您访问的页面不存在。",
       "goHome": "带我回家！"
+    },
+    "admin": {
+      "appeals": {
+        "title": "账号申诉",
+        "subtitle": "被封禁或冻结的用户在 /suspended 提交的申诉会出现在这里。批准会立刻把账号恢复为正常。",
+        "refresh": "刷新",
+        "noPermission": "没有管理员权限",
+        "noPermissionHint": "这个页面只对 JWT 里带 admin: true 的账号开放。",
+        "statPending": "待处理",
+        "statApproved": "已批准",
+        "statRejected": "已驳回",
+        "statAll": "全部",
+        "empty": "这里还没有申诉",
+        "colAccount": "账号",
+        "colStatus": "当前状态",
+        "colMessage": "申诉内容",
+        "colState": "处理状态",
+        "colTime": "提交时间",
+        "colActions": "操作",
+        "contact": "联系方式：",
+        "handle": "处理",
+        "view": "查看",
+        "statePending": "待处理",
+        "stateApproved": "已批准",
+        "stateRejected": "已驳回",
+        "dialogTitle": "申诉详情",
+        "appealStatus": "申诉时状态",
+        "appealReason": "申诉时原因",
+        "replyLabel": "回复用户（会显示在 /suspended 上）",
+        "replyPlaceholder": "说明处理结果或补充理由，可以留空。",
+        "approveHint": "「批准并恢复」会把账号立刻改回正常状态并清掉封禁理由；「驳回」只结案，账号状态不变。",
+        "handledBy": "处理人：",
+        "approve": "批准并恢复",
+        "reject": "驳回",
+        "close": "关闭",
+        "approveConfirm": "确定批准 {name} 的申诉并恢复账号吗？恢复后如果想再限制，需要去「账号管理」重新设置。",
+        "restoreFailed": "申诉已批准，但账号恢复失败（可能账号已被删除）",
+        "done": "已处理",
+        "failed": "处理失败",
+        "reauthTitle": "需要重新验证",
+        "reauthHint": "处理申诉会改动别人的账号状态，请再验证一次"
+      }
+    },
+    "developer": {
+      "title": "开发者",
+      "subtitle": "用个人访问令牌把莫宁岛接进你自己的 AI 助手或脚本里。",
+      "refresh": "刷新",
+      "beta": "测试中",
+      "mcpNote": "莫宁岛提供 MCP（Model Context Protocol）服务。在支持 MCP 的 AI 客户端里填上下面这个地址和一枚令牌，它就能读写你的课表、时间表、科目与班级，也能给教室发通知。",
+      "endpoint": "MCP 地址",
+      "copy": "复制",
+      "copiedEndpoint": "地址已复制",
+      "copiedSnippet": "配置已复制",
+      "copyConfig": "复制这份配置",
+      "clientDesktopHint": "写进 claude_desktop_config.json（Windows 在 %APPDATA%\\Claude\\，macOS 在 ~/Library/Application Support/Claude/），然后完全退出并重启 Claude Desktop。",
+      "clientCursorHint": "写进 ~/.cursor/mcp.json（或项目里的 .cursor/mcp.json），在 Cursor 的 MCP 面板里能看到 mornheisland 就成功了。",
+      "clientCliHint": "在终端里执行一次即可。之后在 Claude Code 里用 /mcp 可以看到连接状态。",
+      "scopeTitle": "这枚令牌能做什么",
+      "scopeRead": "只读令牌：查看资源、班级、设备与平台概况，读课表会翻译成「周几第几节上什么」。",
+      "scopeWrite": "写入令牌：在只读之上，还能创建与修改时间表、科目、课表，绑定班级，以及给教室发通知。",
+      "scopeBlocked": "两者都不能：重启客户端、删除资源、修改策略、账号类操作。这些请在控制台手动完成。",
+      "faqTitle": "常见问题",
+      "faqToken": "令牌只在创建时显示一次，之后只能看到前缀。丢了就新建一枚，然后把旧的吊销。",
+      "faqBanned": "账号被封禁或冻结时，令牌会同时失效 —— 不会出现「号被封了 AI 还在操作」的情况。",
+      "faqSub": "子账户也能建令牌，权限跟随子账户自己的范围：看不到的班级，令牌也看不到。",
+      "tokens": "访问令牌",
+      "createToken": "新建令牌",
+      "empty": "还没有访问令牌。新建一枚就能开始用。",
+      "colName": "名称",
+      "colScope": "权限",
+      "colCreated": "创建时间",
+      "colLastUsed": "最近使用",
+      "colStatus": "状态",
+      "colActions": "操作",
+      "scopeReadShort": "只读",
+      "scopeWriteShort": "读写",
+      "statusActive": "有效",
+      "statusRevoked": "已吊销",
+      "statusExpired": "已过期",
+      "neverUsed": "从未使用",
+      "revoke": "吊销",
+      "revoked": "已吊销",
+      "createTitle": "新建访问令牌",
+      "name": "名称",
+      "namePlaceholder": "例如：我的 Claude、家里的脚本",
+      "scope": "权限范围",
+      "scopeReadOption": "只读（推荐先试这个）",
+      "scopeWriteOption": "读写",
+      "scopeHint": "读写令牌等于把「改课表」的能力交给对方，只在你信任这个客户端时使用。",
+      "expiry": "有效期",
+      "expiry30": "30 天",
+      "expiry90": "90 天",
+      "expiry365": "一年",
+      "expiryNever": "长期（手动吊销）",
+      "cancel": "取消",
+      "create": "创建",
+      "createFailed": "创建令牌失败",
+      "createdTitle": "令牌已创建",
+      "createdWarning": "这串令牌只会显示这一次，请立刻复制保存。关掉这个窗口后就再也看不到了。",
+      "copiedToken": "令牌已复制",
+      "createdHint": "把它填进上面任意一份配置里的 Authorization 处即可。",
+      "savedIt": "我已经保存好了",
+      "copyFailed": "复制失败，请手动选中复制",
+      "loadFailed": "读取令牌列表失败",
+      "reauthCreate": "创建访问令牌需要重新验证账户",
+      "reauthRevoke": "吊销访问令牌需要重新验证账户",
+      "revokeTitle": "吊销令牌",
+      "revokeConfirm": "吊销「{name}」之后，正在使用它的客户端会立刻失去访问权限。确定吗？",
+      "revokeFailed": "吊销失败"
     }
   },
   "stores": {
@@ -2140,5 +2459,174 @@
   "config": {
     "pwaName": "MornheIsland · 莫宁岛",
     "pwaDescription": "ClassIsland 集控服务"
+  },
+  "nav": {
+    "groups": {
+      "home": "主页",
+      "resources": "教学资源",
+      "org": "组织管理",
+      "ops": "集控运维",
+      "admin": "管理",
+      "account": "账号"
+    },
+    "items": {
+      "adminAccounts": "账号管理",
+      "adminAudit": "登录审计",
+      "adminAppeals": "账号申诉"
+    },
+    "menu": "主导航",
+    "appearance": "外观设置",
+    "appearanceWallpaper": "壁纸",
+    "appearanceUpload": "选择图片",
+    "appearanceClear": "清除壁纸",
+    "appearanceHint": "图片只保存在这台电脑的浏览器里，不会上传。",
+    "appearanceBlur": "高斯模糊强度",
+    "appearanceOpacity": "容器不透明度",
+    "appearanceSmooth": "流畅模式",
+    "appearanceSmoothHint": "关闭模糊并把容器恢复为不透明，低配电脑建议打开。",
+    "appearanceFailed": "图片读取失败",
+    "collapse": "收起二级菜单",
+    "expand": "展开二级菜单",
+    "language": "语言",
+    "allMenu": "全部菜单",
+    "appearanceLiquid": "液态玻璃",
+    "appearanceLiquidHint": "在毛玻璃上再叠一层饱和度与掠射高光，观感更接近 macOS 的玻璃；低配设备建议关掉。",
+    "appearanceQuota": "这张图太大，浏览器存不下：现在能看到，但刷新后会丢失。换一张小一点的图吧。"
+  },
+  "tour": {
+    "common": {
+      "next": "下一步",
+      "prev": "上一步",
+      "done": "开始使用",
+      "replay": "功能导览",
+      "none": "这个页面还没有导览，去「主页」或「班级管理」看看？"
+    },
+    "dashboard": {
+      "s1": {
+        "title": "欢迎使用莫宁岛",
+        "desc": "这是一套 ClassIsland 集控台：一份课表、一套策略，可以同时下发给很多间教室。花一分钟看看各块是做什么的。"
+      },
+      "s2": {
+        "title": "顶部导航",
+        "desc": "「主页 / 教学资源 / 组织管理 / 集控运维 / 管理」是五个大区。右边地球图标切语言，月亮切深色，头像里是账号安全与外观设置。"
+      },
+      "s3": {
+        "title": "二级菜单",
+        "desc": "当前大区下的具体页面都在左边。编课表这类宽页面，它会自动收起给画布让地方；点底部箭头可以手动收起或展开。"
+      },
+      "s4": {
+        "title": "待处理",
+        "desc": "这里只列「还差什么」：没有课表的班级、掉线的设备、没配策略的班级。点一行直接跳到对应页面。"
+      },
+      "s5": {
+        "title": "概况",
+        "desc": "上半部分是你账号内的资产统计，底部一行是全站聚合数（只统计数量，不含任何人的内容）。"
+      }
+    },
+    "classes": {
+      "s1": {
+        "title": "班级是集控的最小单位",
+        "desc": "一台教室机器靠「班级标识」认领自己属于哪个班，课表、时间表、科目、策略都按班级下发。下面的示例数据只在导览期间出现。"
+      },
+      "s2": {
+        "title": "四个数字",
+        "desc": "班级总数、资源已配齐、待补资源、涉及机构。「配齐」= 课表 / 时间表 / 科目三项都绑上了。"
+      },
+      "s3": {
+        "title": "搜索与筛选",
+        "desc": "班级一多就按名字、标识、机构找；「只看未配齐」能直接筛出还要补资源的班。"
+      },
+      "s4": {
+        "title": "班级卡片",
+        "desc": "四个小标签就是四类资源，绿色打勾是已绑定，灰色是没绑。右侧按钮可以下载配置文件、改绑定、进详情。"
+      },
+      "demoHint": "这是导览里的示例班级。新建真实班级后，这里会显示它真实的资源状态。"
+    },
+    "classDetail": {
+      "s1": {
+        "title": "四个页签",
+        "desc": "总览看状态，资源关联改绑定，设备管理直接对这台机器下指令，学校看归属。"
+      },
+      "s2": {
+        "title": "总览",
+        "desc": "四张卡：资源齐不齐、设备在线几台、属于哪个学校、常用操作。缺必填资源时上面会有一条警告。"
+      },
+      "s3": {
+        "title": "右上角",
+        "desc": "复制班级 ID 给客户端用；查看看板是这台机器将要显示的大屏；发通知二维码可以交给老师扫码直接发通知。"
+      }
+    },
+    "devices": {
+      "s1": {
+        "title": "设备追踪",
+        "desc": "集控模式（gRPC）的机器会实时在线；只下载过配置文件、没连集控的机器只能看到历史访问记录，标为「静态」。"
+      },
+      "s2": {
+        "title": "设备卡片",
+        "desc": "每台机器显示班级、CUID、MAC、最近一次心跳和已装插件。CUID 是客户端唯一身份，生成配置文件时要用。"
+      },
+      "s3": {
+        "title": "设备详情",
+        "desc": "点「设备详情」进三级页面：连接信息、插件清单，以及单独发通知 / 刷新数据 / 重启。下面的示例设备只是演示，不会真的发指令。"
+      },
+      "s4": {
+        "title": "在线统计",
+        "desc": "绿色数字是此刻真正连着集控服务器的机器数量。离线不等于没装，也可能只是关机了。"
+      }
+    },
+    "quickcreate": {
+      "s1": {
+        "title": "AI 创建",
+        "desc": "不用打开编辑器，用一句话描述，AI 会调接口把时间表、课表、班级建好，并写进你的资源库。"
+      },
+      "s2": {
+        "title": "两种模式",
+        "desc": "「AI 对话」适合从零描述需求；「上传图片」适合把纸质课表、截图转成数据（先 OCR 再整理）。"
+      },
+      "s3": {
+        "title": "对话区",
+        "desc": "建好的资源会以卡片列在回复下面，点「打开」直接跳过去。也可以接着说「把刚才那份课表周三改成物理」。"
+      },
+      "s4": {
+        "title": "输入与附件",
+        "desc": "回车发送，Shift + 回车换行。可以拖入 txt / csv / 截图，AI 会先读附件内容再动手。"
+      }
+    },
+    "security": {
+      "s1": {
+        "title": "账号安全",
+        "desc": "这里管登录与验证方式。莫宁岛不保存密码，登录走统一账号，所以这里只有「第二把锁」。"
+      },
+      "s2": {
+        "title": "两步验证",
+        "desc": "动态码和通行密钥任意一种开启就算两步验证已开启。删资源、删学校、撤销委托这类操作会再要一次验证。"
+      },
+      "s3": {
+        "title": "通行密钥",
+        "desc": "用指纹 / Windows Hello / 手机解锁代替输动态码，能抗钓鱼。它绑定域名，在 localhost 上注册的钥匙在本站用不了。"
+      },
+      "s4": {
+        "title": "登录记录",
+        "desc": "登录、验证失败、敏感操作都会留痕，标着「新 IP」的要留意。上面两张卡可以一键下线其他设备。"
+      }
+    },
+    "developer": {
+      "s1": {
+        "title": "开发者",
+        "desc": "莫宁岛可以把课表能力开放给你的 AI 助手或脚本。这里管两件事：接入口、以及谁有权限进来。"
+      },
+      "s2": {
+        "title": "MCP 地址",
+        "desc": "把这一行填进 Claude Desktop、Cursor 或 Claude Code，配合一枚令牌就能连上。下面三种客户端的配置可以直接复制。"
+      },
+      "s3": {
+        "title": "访问令牌",
+        "desc": "令牌就是给外部程序用的密码：可以只读、可以限期、随时吊销。丢了只能重新建一枚。"
+      },
+      "s4": {
+        "title": "它能做什么、不能做什么",
+        "desc": "读写令牌能改课表、发通知；但重启客户端、删除资源、改策略这些破坏性操作一律不开放。"
+      }
+    }
   }
 }

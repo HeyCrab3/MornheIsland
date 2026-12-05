@@ -4,7 +4,47 @@
     "body": "Because you violated our Terms of Service, your access to MornheIsland has been restricted. You can export your data or appeal this decision.",
     "loading": "Just a moment",
     "normalTitle": "How did you get here?",
-    "normalBody": "Your account is in good standing. Click OK to return to the dashboard, or Cancel to stay on this page."
+    "normalBody": "Your account is in good standing. Click OK to return to the dashboard, or Cancel to stay on this page.",
+    "extra": {
+      "activeTitle": "Your account is in good standing",
+      "activeSubtitle": "You are here because a previous restriction was lifted, or you opened this address directly.",
+      "frozenTitle": "Your account is read-only",
+      "frozenSubtitle": "Your account is temporarily frozen: you can still view and export your data, but not change anything.",
+      "bannedSubtitle": "Your account has been restricted. The reason and time are shown below. If you believe this is a mistake, you can appeal.",
+      "metaAccount": "Account",
+      "metaStatus": "Status",
+      "metaReason": "Reason",
+      "metaAt": "Applied at",
+      "metaExpires": "Expires",
+      "reasonEmpty": "No specific reason was recorded. You may ask in your appeal.",
+      "expiresNever": "No expiry (manual review required)",
+      "expiresInHours": "about {n} hours left",
+      "expiresInDays": "about {n} days left",
+      "expiresPast": "Expired — reload to restore access",
+      "backHome": "Back to console",
+      "logout": "Sign out",
+      "logoutConfirm": "You will need to sign in with CrabCity or SmartTeach again. Sign out now?",
+      "copyId": "Copy account ID",
+      "copied": "Copied",
+      "copyFailed": "Copy failed, please select manually",
+      "loadFailed": "Failed to read account status",
+      "subAccountHint": "This is a sub-account; its status is managed by the parent account. Your appeal will also notify the parent account owner.",
+      "appealTitle": "Submit an appeal",
+      "appealHint": "Describe what you were doing and why you think this is a mistake — it speeds things up considerably. Never paste passwords or tokens.",
+      "appealPlaceholder": "e.g. On Nov 30 evening I was assigning a timetable to my class; it may have looked like repeated API calls, but it was not abuse.",
+      "appealContact": "Contact (optional)",
+      "appealContactHint": "QQ / email so we can follow up",
+      "appealSubmit": "Submit appeal",
+      "appealSent": "Appeal submitted",
+      "appealTooShort": "Please write at least 10 characters",
+      "submitFailed": "Submission failed, please try again later",
+      "appealPending": "Appeal submitted, awaiting review",
+      "appealPendingHint": "The result will appear on this page; you can also press “Check again” later.",
+      "appealApproved": "Appeal approved",
+      "appealRejected": "Appeal rejected",
+      "appealNoReply": "No note was left by the administrator.",
+      "recheck": "Check again"
+    }
   },
   "pageTitle": {
     "dashboard": "Dashboard",
@@ -44,7 +84,11 @@
     "suspended": "Account suspended",
     "adminAccounts": "Account management",
     "adminAudit": "Sign-in audit",
-    "notify": "Class notice"
+    "notify": "Class notice",
+    "deviceDetail": "Device",
+    "subaccountDetail": "Sub-account",
+    "adminAppeals": "Account appeals",
+    "developer": "Developer"
   },
   "pages": {
     "backup": {
@@ -301,7 +345,22 @@
           "presetDrawerTitle": "Deploy configuration - {name}",
           "stepDownloadDesc": "Click \"Download configuration file\" below to download the control configuration for {name}",
           "stepInstallDesc": "Open ClassIsland's app settings for {name}, click the three dots in the top right, select \"Join management\", choose the configuration file you just downloaded, and click \"OK\"",
-          "upgradeSuccess": "Upgraded to \"{name}\": {classes} classes, {resources} shared resources, {devices} devices"
+          "upgradeSuccess": "Upgraded to \"{name}\": {classes} classes, {resources} shared resources, {devices} devices",
+          "searchPlaceholder": "Search class name, identity or organization",
+          "allOrgs": "All organizations",
+          "onlyIncomplete": "Only incomplete",
+          "showing": "Showing {n} / {total}",
+          "statTotal": "Classes",
+          "statReady": "Fully configured",
+          "statMissing": "Need resources",
+          "statOrgs": "Organizations",
+          "resClassplan": "Class plan",
+          "resTimelayout": "Time layout",
+          "resSubjects": "Subjects",
+          "resPolicy": "Policy",
+          "viaGrant": "Delegated",
+          "noMatch": "No classes match the filters",
+          "refresh": "Refresh"
         }
       },
       "id": {
@@ -346,7 +405,55 @@
           "linkBeforeDeployAfter": " before deploying the configuration",
           "classIdCopied": "Class ID copied: {id}",
           "saveMissingBefore": "Link these first: ",
-          "saveMissingAfter": " (policy optional)"
+          "saveMissingAfter": " (policy optional)",
+          "subtitle": "One configuration per class: resources, devices and school membership.",
+          "tabOverview": "Overview",
+          "tabResources": "Resources",
+          "tabDevices": "Devices",
+          "tabSchool": "School",
+          "ovResources": "Linked resources",
+          "ovDevices": "Devices",
+          "ovSchool": "School",
+          "ovNoSchool": "Not in a school yet",
+          "ovResourceReady": "All required resources linked",
+          "ovResourceMissing": "{n} required resource(s) missing",
+          "ovDeviceHint": "Online / all devices",
+          "ovDeviceOnline": "Online {online} / {total}",
+          "ovSchoolRole": "Role: {role}",
+          "ovSchoolOpen": "Open school",
+          "ovQuick": "Quick actions",
+          "ovIdentity": "Class ID: {id}",
+          "ovMissingTitle": "This class is not ready to deploy yet",
+          "ovMissingAfter": " — link them and you can download the config in Devices.",
+          "noResourceYet": "No resource of this kind yet. Create one in the resource library first.",
+          "deviceTitle": "Devices in this class",
+          "deviceEmpty": "No devices yet",
+          "deviceEmptyHint": "Devices show up here after you import the config on a classroom PC or enable gRPC control.",
+          "colStatus": "Status",
+          "colMac": "MAC",
+          "colLastSeen": "Last seen",
+          "colPlugins": "Plugins",
+          "online": "Online",
+          "offline": "Offline",
+          "pushNotify": "Notify",
+          "pushData": "Refresh data",
+          "pushRestart": "Restart",
+          "restartConfirm": "Restart ClassIsland on this device? Unsaved changes will be lost.",
+          "restartSent": "Restart command sent",
+          "dataUpdatedSent": "Client asked to refresh data",
+          "notifyTitle": "Notify this device",
+          "notifyContent": "Message",
+          "notifyDuration": "Seconds on screen",
+          "notifyEmergency": "Emergency (red banner)",
+          "notifyTopmost": "Always on top",
+          "notifySpeech": "Speak it out",
+          "notifySend": "Send",
+          "sentTo": "Sent to {n} device(s)",
+          "sendFailed": "Failed to send",
+          "schoolAll": "All schools",
+          "schoolHint": "Classes in the same school share resources and can bind devices and policies together, then deploy in bulk.",
+          "schoolGo": "Go to schools",
+          "schoolUpgrade": "Upgrade from Classes"
         }
       },
       "thirdParty": {
@@ -466,6 +573,36 @@
         "pluginsFetched": "Fetched {count} plugins",
         "restartConfirm": "Restart ClassIsland on \"{name}\"?",
         "restartDispatched": "Restart command sent ({sent} devices)"
+      },
+      "detail": {
+        "title": "Device",
+        "online": "Online",
+        "offline": "Offline",
+        "openClass": "Open class",
+        "notFound": "Device not found",
+        "notFoundHint": "It may have been unbound, or it never connected through gRPC control.",
+        "goBack": "Back to devices",
+        "offlineHint": "This device is offline (classroom PC is off or not on the network), so remote actions are unavailable.",
+        "driftTitle": "Ownership may have changed",
+        "infoTitle": "Connection",
+        "cuid": "CUID",
+        "classLabel": "Class",
+        "identityLabel": "Reported identity",
+        "mac": "MAC",
+        "firstSeen": "First seen",
+        "lastSeen": "Last seen",
+        "actions": "Remote actions",
+        "notify": "Send notice",
+        "notifyTitle": "Notify this device",
+        "dataUpdated": "Refresh data",
+        "queryPlugins": "Query plugins",
+        "restart": "Restart client",
+        "plugins": "Installed plugins",
+        "pluginsUpdatedAt": "Last queried",
+        "noPlugins": "Plugins have not been queried yet",
+        "pluginName": "Name",
+        "pluginVersion": "Version",
+        "pluginAuthor": "Author"
       }
     },
     "exams": {
@@ -1025,7 +1162,29 @@
         "confirmNext": "Confirm, next step",
         "saved": "Resource saved!",
         "bindToClass": "Bind to class",
-        "backToResources": "Back to resources"
+        "backToResources": "Back to resources",
+        "modeChat": "AI chat",
+        "modeImage": "Upload image",
+        "chatPlaceholder": "Describe what to build, e.g. “create a timetable from this photo, four morning periods”",
+        "chatSend": "Send",
+        "chatThinking": "Thinking…",
+        "chatAttach": "Attach",
+        "chatAttachHint": "Images go through OCR, text files are read directly",
+        "chatNewSession": "New chat",
+        "chatCreated": "Created in this chat",
+        "chatOpen": "Open",
+        "chatTooBig": "File is too large (max 12MB)",
+        "chatEmptyAttachment": "Nothing readable in this file",
+        "chatUploadFailed": "Attachment upload failed",
+        "chatAttachmentOnly": "(Attachment uploaded — please create from it)",
+        "chatFailed": "The AI did not respond, please try again later",
+        "created_classplan": "Class plan",
+        "created_timelayout": "Time layout",
+        "created_subjects": "Subjects",
+        "created_policy": "Policy",
+        "created_layout": "Layout",
+        "created_class": "Class",
+        "chatUpdated": "Updated in this chat"
       }
     },
     "schools": {
@@ -1060,7 +1219,17 @@
           "createHintBefore": "Once created, you become the school's",
           "createHintAfter": " and can generate invite links for other AV staff or distribute school-level resources to all classes.",
           "createNameHint": "If the name is already used by another account, you must join that school via an invite link; the two schools will not be merged automatically.",
-          "createdSchool": "Created \"{name}\""
+          "createdSchool": "Created \"{name}\"",
+          "statTotal": "Schools",
+          "statOwned": "Created by me",
+          "statClasses": "Classes",
+          "statDevices": "Devices (online/all)",
+          "searchPlaceholder": "Search schools",
+          "showing": "Showing {n} of {total}",
+          "metricClasses": "classes",
+          "metricDevices": "devices",
+          "metricOnline": "online",
+          "noMatch": "No matching schools"
         }
       },
       "join": {
@@ -1229,7 +1398,8 @@
           "deleteConfirm": "Delete the empty school \"{name}\"? Its invite links and memberships will be invalidated as well.",
           "notifiedRefresh": "Notified {n} devices to refresh their configuration",
           "pluginDelivered": "Delivered to {sent} devices",
-          "pluginRejected": " ({n} outside the scope were skipped)"
+          "pluginRejected": " ({n} outside the scope were skipped)",
+          "subtitle": "Classes in this school share resources; devices and notices are handled together."
         }
       }
     },
@@ -1421,6 +1591,28 @@
         "deleteConfirmHint": "Deleting \"{name}\" revokes its permissions, ends its active sessions, and removes the sub-account. This cannot be undone.",
         "copyText": "Sign-in name: {login}\nPassword: {password}\nSign-in URL: {url}",
         "daysLabel": "{d} days"
+      },
+      "detail": {
+        "title": "Sub-account",
+        "notFound": "Sub-account not found",
+        "notFoundHint": "It may have been deleted, or it belongs to another account.",
+        "goBack": "Back to sub-accounts",
+        "infoTitle": "Details",
+        "displayName": "Display name",
+        "status": "Status",
+        "neverExpires": "No expiry",
+        "neverLoggedIn": "Never signed in",
+        "createdAt": "Created",
+        "mfa": "Two-step verification",
+        "mfaOn": "Two-step on",
+        "mfaOff": "Off",
+        "mfaOnDetail": "TOTP {totp} · {n} passkey(s)",
+        "mfaTotp": "on",
+        "actions": "Account actions",
+        "actionsHint": "Disabling signs out every session of this sub-account immediately; resetting the password invalidates the old one. These actions require re-verification.",
+        "capsTitle": "Capabilities",
+        "noCaps": "No capabilities",
+        "noClasses": "No classes assigned yet"
       }
     },
     "subjects": {
@@ -1439,6 +1631,115 @@
       "notFoundTitle": "Page not found",
       "notFoundDesc": "Sorry, the page you requested does not exist.",
       "goHome": "Take me home!"
+    },
+    "admin": {
+      "appeals": {
+        "title": "Account appeals",
+        "subtitle": "Appeals submitted from /suspended by banned or frozen users land here. Approving restores the account immediately.",
+        "refresh": "Refresh",
+        "noPermission": "No administrator permission",
+        "noPermissionHint": "This page is only available to accounts with admin: true in their JWT.",
+        "statPending": "Pending",
+        "statApproved": "Approved",
+        "statRejected": "Rejected",
+        "statAll": "All",
+        "empty": "No appeals yet",
+        "colAccount": "Account",
+        "colStatus": "Current status",
+        "colMessage": "Appeal",
+        "colState": "State",
+        "colTime": "Submitted",
+        "colActions": "Actions",
+        "contact": "Contact: ",
+        "handle": "Handle",
+        "view": "View",
+        "statePending": "Pending",
+        "stateApproved": "Approved",
+        "stateRejected": "Rejected",
+        "dialogTitle": "Appeal detail",
+        "appealStatus": "Status at appeal",
+        "appealReason": "Reason at appeal",
+        "replyLabel": "Reply to the user (shown on /suspended)",
+        "replyPlaceholder": "Explain the outcome or add a reason; may be left empty.",
+        "approveHint": "“Approve and restore” immediately returns the account to active and clears the reason; “Reject” only closes the case.",
+        "handledBy": "Handled by: ",
+        "approve": "Approve and restore",
+        "reject": "Reject",
+        "close": "Close",
+        "approveConfirm": "Approve {name}'s appeal and restore the account? To restrict it again you must go to Accounts.",
+        "restoreFailed": "Appeal approved, but the account could not be restored (it may have been deleted)",
+        "done": "Done",
+        "failed": "Failed",
+        "reauthTitle": "Verification required",
+        "reauthHint": "Handling an appeal changes someone else's account, please verify again"
+      }
+    },
+    "developer": {
+      "title": "Developer",
+      "subtitle": "Connect MornheIsland to your own AI assistant or scripts with a personal access token.",
+      "refresh": "Refresh",
+      "beta": "Beta",
+      "mcpNote": "MornheIsland speaks MCP (Model Context Protocol). Point any MCP-capable AI client at the address below with a token, and it can read and write your class plans, time layouts, subjects and classes — and push notices to classrooms.",
+      "endpoint": "MCP endpoint",
+      "copy": "Copy",
+      "copiedEndpoint": "Endpoint copied",
+      "copiedSnippet": "Config copied",
+      "copyConfig": "Copy this config",
+      "clientDesktopHint": "Paste into claude_desktop_config.json (%APPDATA%\\Claude\\ on Windows, ~/Library/Application Support/Claude/ on macOS), then fully quit and restart Claude Desktop.",
+      "clientCursorHint": "Paste into ~/.cursor/mcp.json (or .cursor/mcp.json in a project). You should see mornheisland in Cursor's MCP panel.",
+      "clientCliHint": "Run once in a terminal. Check the connection later with /mcp inside Claude Code.",
+      "scopeTitle": "What this token can do",
+      "scopeRead": "Read-only: browse resources, classes, devices and platform stats; class plans come back as “Monday, period 3 — Maths”.",
+      "scopeWrite": "Write: everything read-only can do, plus creating and editing time layouts, subjects and class plans, binding classes, and pushing notices.",
+      "scopeBlocked": "Neither: restarting clients, deleting resources, editing policies, account operations. Do those in the console.",
+      "faqTitle": "FAQ",
+      "faqToken": "A token is shown once at creation; afterwards you only see its prefix. Lost it? Create a new one and revoke the old one.",
+      "faqBanned": "Tokens stop working when the account is banned or frozen — no “account banned but the AI is still editing”.",
+      "faqSub": "Sub-accounts can create tokens too, limited to their own scope: classes they cannot see, the token cannot see either.",
+      "tokens": "Access tokens",
+      "createToken": "New token",
+      "empty": "No tokens yet. Create one to get started.",
+      "colName": "Name",
+      "colScope": "Scope",
+      "colCreated": "Created",
+      "colLastUsed": "Last used",
+      "colStatus": "Status",
+      "colActions": "Actions",
+      "scopeReadShort": "Read",
+      "scopeWriteShort": "Write",
+      "statusActive": "Active",
+      "statusRevoked": "Revoked",
+      "statusExpired": "Expired",
+      "neverUsed": "Never used",
+      "revoke": "Revoke",
+      "revoked": "Revoked",
+      "createTitle": "New access token",
+      "name": "Name",
+      "namePlaceholder": "e.g. My Claude, home script",
+      "scope": "Scope",
+      "scopeReadOption": "Read-only (recommended to start)",
+      "scopeWriteOption": "Read and write",
+      "scopeHint": "A write token hands over the ability to change class plans. Only use it with clients you trust.",
+      "expiry": "Expires",
+      "expiry30": "30 days",
+      "expiry90": "90 days",
+      "expiry365": "One year",
+      "expiryNever": "Never (revoke manually)",
+      "cancel": "Cancel",
+      "create": "Create",
+      "createFailed": "Could not create the token",
+      "createdTitle": "Token created",
+      "createdWarning": "This is the only time the token is shown. Copy it now — it cannot be recovered after closing this dialog.",
+      "copiedToken": "Token copied",
+      "createdHint": "Put it into the Authorization part of any config above.",
+      "savedIt": "I saved it",
+      "copyFailed": "Copy failed, please select and copy manually",
+      "loadFailed": "Could not load tokens",
+      "reauthCreate": "Creating a token requires re-verifying your account",
+      "reauthRevoke": "Revoking a token requires re-verifying your account",
+      "revokeTitle": "Revoke token",
+      "revokeConfirm": "After revoking “{name}”, any client using it loses access immediately. Continue?",
+      "revokeFailed": "Could not revoke the token"
     }
   },
   "components": {
@@ -1953,10 +2254,28 @@
       "security": "Security",
       "layout": "Home Layout",
       "adminAccounts": "Account management",
-      "adminAudit": "Sign-in audit"
+      "adminAudit": "Sign-in audit",
+      "developer": "Developer"
     }
   },
   "dashboard": {
+    "todo": {
+      "title": "Needs attention",
+      "hint": "Based on the classes and devices under your account",
+      "empty": "All set — nothing needs your attention",
+      "classesWithoutPlan": "{count} classes have no class plan",
+      "classesWithoutPlanDesc": "Students would see an empty schedule. Assign one in the class page.",
+      "classesWithoutPolicy": "{count} classes have no policy",
+      "classesWithoutPolicyDesc": "Without a policy, students can change settings freely.",
+      "devicesOffline": "{count} managed devices are offline",
+      "devicesOfflineDesc": "Powered off or disconnected both count as offline.",
+      "startFirst": "Create your first class",
+      "startFirstDesc": "Then you can assign a schedule and bind a device."
+    },
+    "overview": {
+      "title": "Overview",
+      "platformLine": "Platform-wide {users} users · {classes} classes · {schools} organizations · {resources} resources · {online}/{total} devices online"
+    },
     "title": "Dashboard",
     "subtitle": "An overview of resources associated with the current account.",
     "platformOverview": "Platform overview",
@@ -2142,5 +2461,174 @@
   "config": {
     "pwaName": "MornheIsland",
     "pwaDescription": "ClassIsland Management Service"
+  },
+  "nav": {
+    "groups": {
+      "home": "Home",
+      "resources": "Teaching resources",
+      "org": "Organization",
+      "ops": "Fleet operations",
+      "admin": "Admin",
+      "account": "Account"
+    },
+    "items": {
+      "adminAccounts": "Accounts",
+      "adminAudit": "Login audit",
+      "adminAppeals": "Appeals"
+    },
+    "menu": "Main navigation",
+    "appearance": "Appearance",
+    "appearanceWallpaper": "Wallpaper",
+    "appearanceUpload": "Choose image",
+    "appearanceClear": "Clear wallpaper",
+    "appearanceHint": "The image stays in this browser and is never uploaded.",
+    "appearanceBlur": "Blur strength",
+    "appearanceOpacity": "Container opacity",
+    "appearanceSmooth": "Smooth mode",
+    "appearanceSmoothHint": "Turns off blur and makes containers opaque. Recommended on low-end PCs.",
+    "appearanceFailed": "Failed to read the image",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "language": "Language",
+    "allMenu": "All menus",
+    "appearanceLiquid": "Liquid glass",
+    "appearanceLiquidHint": "Adds extra saturation and a grazing highlight on top of the blur, closer to the macOS glass look. Turn it off on low-end machines.",
+    "appearanceQuota": "This image is too large for browser storage: it shows now but will be lost after a refresh. Try a smaller one."
+  },
+  "tour": {
+    "common": {
+      "next": "Next",
+      "prev": "Back",
+      "done": "Get started",
+      "replay": "Feature tour",
+      "none": "No tour for this page yet — try the dashboard or class list."
+    },
+    "dashboard": {
+      "s1": {
+        "title": "Welcome to MornheIsland",
+        "desc": "This is a ClassIsland control center: one timetable, one policy set, delivered to many classrooms at once. Take a minute to see what each block does."
+      },
+      "s2": {
+        "title": "Top navigation",
+        "desc": "Dashboard / Resources / Organization / Operations / Admin are the five areas. The globe switches language, the moon toggles dark mode, and the avatar holds security and appearance settings."
+      },
+      "s3": {
+        "title": "Secondary menu",
+        "desc": "Pages of the current area live on the left. Wide pages like the timetable editor collapse it automatically to give the canvas room; the arrow at the bottom toggles it manually."
+      },
+      "s4": {
+        "title": "To do",
+        "desc": "Only what is missing: classes without a timetable, devices that went offline, classes without a policy. Click a row to jump there."
+      },
+      "s5": {
+        "title": "Overview",
+        "desc": "The top half counts assets in your account; the bottom line is the whole-platform aggregate (counts only, never anyone's content)."
+      }
+    },
+    "classes": {
+      "s1": {
+        "title": "A class is the unit of delivery",
+        "desc": "Each classroom machine claims a class by its identifier, and timetables, time layouts, subjects and policies are delivered per class. The sample rows below only appear during this tour."
+      },
+      "s2": {
+        "title": "Four numbers",
+        "desc": "Total classes, resources complete, resources missing, organizations involved. Complete means a timetable, a time layout and subjects are all attached."
+      },
+      "s3": {
+        "title": "Search and filter",
+        "desc": "Find classes by name, identifier or organization; \"only incomplete\" narrows it down to what still needs resources."
+      },
+      "s4": {
+        "title": "Class card",
+        "desc": "The four chips are the four resource types — green tick means attached, grey means missing. The buttons on the right download the config, edit bindings, or open details."
+      },
+      "demoHint": "This is a sample class from the tour. Once you create a real one, its actual resource state shows up here."
+    },
+    "classDetail": {
+      "s1": {
+        "title": "Four tabs",
+        "desc": "Overview for status, Resources to change bindings, Devices to command this machine directly, School for ownership."
+      },
+      "s2": {
+        "title": "Overview",
+        "desc": "Four cards: whether resources are complete, how many devices are online, which school it belongs to, and common actions. A warning appears above when required resources are missing."
+      },
+      "s3": {
+        "title": "Top right",
+        "desc": "Copy the class ID for the client; open the board to preview the big screen this machine will show; the QR code lets a teacher send a notice by scanning."
+      }
+    },
+    "devices": {
+      "s1": {
+        "title": "Device tracking",
+        "desc": "Machines in gRPC mode are online in real time; machines that only downloaded a config show up as static with their visit history."
+      },
+      "s2": {
+        "title": "Device card",
+        "desc": "Each machine shows its class, CUID, MAC, last heartbeat and installed plugins. The CUID is the client identity used when generating a config."
+      },
+      "s3": {
+        "title": "Device details",
+        "desc": "Open the detail page for connection info, the plugin list, and per-device notice / data refresh / restart. The sample devices here are demonstration only — no real commands are sent."
+      },
+      "s4": {
+        "title": "Online count",
+        "desc": "The green number is how many machines are actually connected right now. Offline does not mean uninstalled — it may just be powered off."
+      }
+    },
+    "quickcreate": {
+      "s1": {
+        "title": "Create with AI",
+        "desc": "Skip the editor: describe it in one sentence and the AI will create time layouts, timetables and classes in your library."
+      },
+      "s2": {
+        "title": "Two modes",
+        "desc": "Chat is for describing from scratch; Upload image turns a paper timetable or screenshot into data (OCR first, then structuring)."
+      },
+      "s3": {
+        "title": "Conversation",
+        "desc": "Created resources appear as cards under the reply — click Open to jump there. You can also say \"change Wednesday of that timetable to physics\"."
+      },
+      "s4": {
+        "title": "Input and attachments",
+        "desc": "Enter sends, Shift + Enter adds a line. Drop in txt / csv / screenshots and the AI reads them before acting."
+      }
+    },
+    "security": {
+      "s1": {
+        "title": "Account security",
+        "desc": "This page covers sign-in and verification. MornheIsland never stores passwords (login goes through SSO), so here you only manage the second lock."
+      },
+      "s2": {
+        "title": "Two-step verification",
+        "desc": "Either a TOTP code or a passkey makes two-step verification active. Sensitive actions (deleting resources or schools, revoking grants) ask for it again."
+      },
+      "s3": {
+        "title": "Passkeys",
+        "desc": "Use fingerprint / Windows Hello / phone unlock instead of typing a code, and it resists phishing. Passkeys are bound to a domain — one registered on localhost will not work here."
+      },
+      "s4": {
+        "title": "Sign-in history",
+        "desc": "Sign-ins, failed verifications and sensitive actions are all recorded; watch rows marked as a new IP. The two cards above can sign out other devices."
+      }
+    },
+    "developer": {
+      "s1": {
+        "title": "Developer",
+        "desc": "MornheIsland can hand your class plans to your own AI assistant or scripts. Two things live here: the entry point, and who is allowed in."
+      },
+      "s2": {
+        "title": "MCP endpoint",
+        "desc": "Paste this into Claude Desktop, Cursor or Claude Code together with a token. Ready-made configs for all three are below."
+      },
+      "s3": {
+        "title": "Access tokens",
+        "desc": "A token is a password for external programs: read-only or read-write, expiring, revocable at any time. Lost one? Create a new one."
+      },
+      "s4": {
+        "title": "What it can and cannot do",
+        "desc": "A write token can edit class plans and push notices. Restarting clients, deleting resources and editing policies stay closed off."
+      }
+    }
   }
 }
