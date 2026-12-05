@@ -41,6 +41,16 @@
             {{ $t('components.layouts.helpbuttons.extra.qqGroup') }}
           </el-button>
           <el-button
+            round
+            size="large"
+            class="help-btn"
+            style="margin-left: 0"
+            @click="startTourHere"
+          >
+            <el-icon class="mr-2"><Guide /></el-icon>
+            {{ $t('tour.common.replay') }}
+          </el-button>
+          <el-button
             @click="
               openExternalLink(
                 'https://my.feishu.cn/wiki/BSvhwVQBdi3KxwkDxRuco1XRnQf?from=from_copylink',
@@ -110,13 +120,27 @@ import {
   ChatDotRound,
   Star,
   Tools,
+  Guide,
 } from "@element-plus/icons-vue";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useUserStore } from "@/stores/user";
 import { useVisitorData } from "@fingerprint/vue";
+import { useRoute } from "#imports";
+import { startTourForPath, tourIdForPath } from "@/composables/useTour";
 
 const { t } = useI18n();
+const route = useRoute();
+
+/** 帮助菜单里的「功能导览」：强制重播当前页面这条；没有导览的页面给出提示 */
+function startTourHere() {
+  showExtra.value = false;
+  if (!tourIdForPath(route.path)) {
+    ElMessage.info(t("tour.common.none"));
+    return;
+  }
+  startTourForPath(route.path, true);
+}
 
 const store = useUserStore();
 const showExtra = ref(false);

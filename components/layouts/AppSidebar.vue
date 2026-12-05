@@ -124,34 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  HomeFilled,
-  School,
-  OfficeBuilding,
-  Monitor,
-  FirstAidKit,
-  Collection,
-  Timer,
-  Notebook,
-  Lock,
-  User,
-  Sunny,
-  Moon,
-  MagicStick,
-  SwitchButton,
-  Grid,
-  Download,
-  Picture,
-  Calendar,
-  Setting,
-  Key,
-  Management,
-  RefreshLeft,
-  Share,
-  CaretRight,
-  UploadFilled,
-  UserFilled,
-} from "@element-plus/icons-vue";
+import { CaretRight, Sunny, Moon, SwitchButton } from "@element-plus/icons-vue";
 
 const { t, locale, setLocale, locales } = useI18n();
 const dark = useDarkMode();
@@ -160,164 +133,27 @@ const runtimeConfig = useRuntimeConfig();
 const userStore = useUserStore();
 const layoutStore = useLayoutStore();
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: any;
-  /** 传了就在新标签页打开（用于看板这种裸页面） */
-  target?: string;
-  /**
-   * 需要的能力位。主账号（kind=owner）恒为全权，所以这里只对
-   * 子账户/代登录这类受限身份起作用 —— 它只影响「显示」，校验仍在后端。
-   */
-  cap?: string;
-  /** 只有完整账号（主账号/受托来的主账号）才看得到 */
-  restricted?: boolean;
-  /** 只有管理员（JWT 里 admin:true）才看得到 */
-  adminOnly?: boolean;
-}
+// （2026-12-05 19:12）菜单数据源与权限裁剪都搬到 composables/useNavMenu.ts，
+// 这里只负责「手风琴展开状态」和移动端抽屉的展示。
+const { groups, isActive } = useNavMenu();
 
-interface NavGroup {
-  key: string;
-  label: string;
-  icon?: any;
-  items: NavItem[];
-  collapsible: boolean;
-  /** 整组只对管理员显示（组内各项不再单独标 adminOnly） */
-  adminOnly?: boolean;
-}
-
-/**
- * 侧边栏从「15 项平铺」改成两级折叠。
- *
- * 约定：
- *  · 一级里只有「概览」常驻展开 —— 高频且只有 3 项；
- *  · 其余按使用场景分组，手风琴式（同时只开一个），
- *    这样任何时刻最多十来行，不用一直滚动；
- *  · 当前页面所在的组会自动展开，收起时组标题右侧留个点，
- *    避免"我在哪"丢失（原来平铺时靠 active 高亮一眼就能看出来）。
- */
-const menuGroups: NavGroup[] = [
-  {
-    key: "overview",
-    label: t('sidebar.groups.overview'),
-    collapsible: false,
-    items: [
-      { path: "/", label: t('sidebar.items.dashboard'), icon: HomeFilled },
-      { path: "/quickcreate", label: t('sidebar.items.quickCreate'), icon: MagicStick, restricted: true },
-      // 看板是裸页面（layout: false），新标签页打开，不会把控制台顶掉
-      { path: "/board", label: t('sidebar.items.board'), icon: Picture, target: "_blank" },
-    ],
-  },
-  {
-    key: "resources",
-    label: t('sidebar.groups.resources'),
-    icon: Notebook,
-    collapsible: true,
-    items: [
-      { path: "/classplan", label: t('sidebar.items.archive'), icon: Notebook },
-      { path: "/import", label: t('sidebar.items.importArchive'), icon: UploadFilled, cap: "resource.edit" },
-      { path: "/timelayout", label: t('sidebar.items.timeLayout'), icon: Timer },
-      { path: "/subjects", label: t('sidebar.items.subjects'), icon: Collection },
-      { path: "/policy", label: t('sidebar.items.policy'), icon: Lock },
-      { path: "/layout", label: t('sidebar.items.layout'), icon: Grid },
-      { path: "/exams", label: t('sidebar.items.exams'), icon: Calendar },
-    ],
-  },
-  {
-    key: "org",
-    label: t('sidebar.groups.org'),
-    icon: School,
-    collapsible: true,
-    items: [
-      { path: "/classes", label: t('sidebar.items.classes'), icon: School },
-      { path: "/schools", label: t('sidebar.items.schools'), icon: OfficeBuilding, restricted: true },
-      { path: "/grants", label: t('sidebar.items.grants'), icon: Share, restricted: true },
-      { path: "/subaccounts", label: t('sidebar.items.subaccounts'), icon: UserFilled, restricted: true },
-    ],
-  },
-  {
-    key: "ops",
-    label: t('sidebar.groups.ops'),
-    icon: Monitor,
-    collapsible: true,
-    items: [
-      { path: "/devices", label: t('sidebar.items.devices'), icon: Monitor, cap: "device.control" },
-      { path: "/plugins", label: t('sidebar.items.plugins'), icon: Grid, cap: "device.control" },
-      { path: "/health", label: t('sidebar.items.health'), icon: FirstAidKit },
-    ],
-  },
-  {
-    key: "system",
-    label: t('sidebar.groups.system'),
-    icon: Setting,
-    collapsible: true,
-    items: [
-      { path: "/backup", label: t('sidebar.items.backup'), icon: Download, restricted: true },
-      { path: "/snapshots", label: t('sidebar.items.snapshots'), icon: RefreshLeft },
-      { path: "/profile", label: t('sidebar.items.profile'), icon: User },
-      { path: "/security", label: t('sidebar.items.security'), icon: Key },
-    ],
-  },
-  {
-    key: "admin",
-    label: "管理",
-    icon: Management,
-    collapsible: true,
-    adminOnly: true,
-    items: [
-      { path: "/admin/accounts", label: "账号管理", icon: UserFilled },
-      { path: "/admin/audit", label: "登录审计", icon: Notebook },
-    ],
-  },
-];
-
-/**
- * 按账号身份裁剪菜单。
- *
- * 为什么要做：子账户/代登录只被委托了几个班、几项能力，把「学校」「配置备份」
- * 「委托管理」这些原样摆出来，点进去只会是空页面或者 403 —— 比不显示更糟。
- *
- * 注意这只是「显示层」：能做什么永远以后端 scopeOf / canWrite 为准，
- * 前端少画一个入口不等于多了一层防护。
- */
-const fullAccount = computed(() => {
-  const kind = userStore.capKind;
-  return kind === "owner" || kind === "grantee";
-});
-
-const visibleGroups = computed<NavGroup[]>(() =>
-  menuGroups
-    .filter((g) => !g.adminOnly || userStore.isAdmin)
-    .map((g) => ({
-      ...g,
-      items: g.items.filter((it) => {
-        if (it.restricted && !fullAccount.value) return false;
-        if (it.adminOnly && !userStore.isAdmin) return false;
-        if (it.cap && !userStore.hasCap(it.cap)) return false;
-        return true;
-      }),
-    }))
-    .filter((g) => g.items.length > 0),
+/** 移动端抽屉里仍然按组折叠；「主页」只有 3 项，常驻展开 */
+const visibleGroups = computed(() =>
+  groups.value.map((g) => ({ ...g, collapsible: g.key !== "home" })),
 );
 
-const OPEN_KEY = "mi-sidebar-open-group-v1";
-
-function isActive(item: { path: string }): boolean {
-  if (item.path === "/") return route.path === "/";
-  return route.path === item.path || route.path.startsWith(item.path + "/");
-}
-
-function groupHasActive(group: NavGroup): boolean {
+function groupHasActive(group: { items: { path: string }[] }): boolean {
   return group.items.some((it) => isActive(it));
 }
+
+const OPEN_KEY = "mi-sidebar-open-group-v1";
 
 /**
  * 初始展开组必须**在 setup 阶段同步算出来**（SSR 时 route 已经可用）。
  * 放到 onMounted 里算的话，首屏会先渲染成全部收起、再突然展开，
  * 侧边栏会跳一下。
  */
-const initialHit = menuGroups.find((g) => g.collapsible && groupHasActive(g));
+const initialHit = visibleGroups.value.find((g) => g.collapsible && groupHasActive(g));
 
 /** 当前只允许一个组展开；null 表示全收起 */
 const openKey = ref<string | null>(initialHit?.key ?? null);
@@ -339,7 +175,7 @@ function toggleGroup(key: string) {
 
 /** 路由变了就把当前页所在的组打开，别让人找不到自己 */
 function syncOpenWithRoute() {
-  const hit = menuGroups.find((g) => g.collapsible && groupHasActive(g));
+  const hit = visibleGroups.value.find((g) => g.collapsible && groupHasActive(g));
   if (hit) openKey.value = hit.key;
 }
 
@@ -349,7 +185,7 @@ onMounted(() => {
   if (!import.meta.client) return;
   try {
     const saved = localStorage.getItem(OPEN_KEY);
-    openKey.value = saved && menuGroups.some((g) => g.key === saved && g.collapsible) ? saved : null;
+    openKey.value = saved && visibleGroups.value.some((g) => g.key === saved && g.collapsible) ? saved : null;
   } catch {
     openKey.value = null;
   }

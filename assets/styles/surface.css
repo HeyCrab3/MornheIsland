@@ -1,0 +1,377 @@
+/* （2026-12-05 19:55）外观系统用到的表面层。
+   没有壁纸时 --mi-surface-alpha 恒为 1、--mi-surface-blur 恒为 0，
+   所以视觉与改造前完全一致；设了壁纸才变成半透明 + 毛玻璃。 */
+:root {
+  --mi-surface-alpha: 1;
+  --mi-surface-blur: 0px;
+}
+
+.mi-page-bg {
+  background-color: #fafafa;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.dark .mi-page-bg {
+  background-color: var(--color-neutral-700);
+}
+
+.mi-surface {
+  background-color: rgb(255 255 255 / var(--mi-surface-alpha));
+}
+
+.dark .mi-surface {
+  background-color: rgb(38 38 38 / var(--mi-surface-alpha));
+}
+
+/* 模糊只挂在顶栏 / 二级栏 / 内容区这些固定层上，不要挂整页容器：
+   滚动时整页 backdrop-filter 会持续重绘，教室里的低端机会掉帧。 */
+/* （2026-12-05 21:55）模糊量 + 液态玻璃加成全部由 JS 写入的变量决定：
+   blur = 基础模糊 + 玻璃额外模糊，饱和度/亮度只在玻璃开启时抬升。 */
+.mi-surface-blur {
+  backdrop-filter: blur(calc(var(--mi-surface-blur, 8px) + var(--mi-liquid-extra, 0px)))
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+  -webkit-backdrop-filter: blur(calc(var(--mi-surface-blur, 8px) + var(--mi-liquid-extra, 0px)))
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+}
+
+/* （2026-12-05 19:56）液态玻璃：普通毛玻璃 + 饱和度提升 + 边缘高光 + 一层掠射反光。
+   只在「设了壁纸」时有意义（纯色底上看不出差别），由外观设置里的开关决定是否启用。
+   （2026-12-05 20:40）按用户反馈加强：模糊 +12px、饱和度 220%、亮度 1.12，高光与描边提亮。 */
+.mi-liquid {
+  /* （2026-12-05 22:05）模糊与饱和度已上移到 .mi-surface-blur（由 CSS 变量驱动），
+     这里只保留玻璃材质。之前两份都写 backdrop-filter，谁生效取决于类是否挂上，排查困难。 */
+  /* 高光放在 background-image 上而不是 ::after：内容区是会滚动的容器，
+     伪元素会跟着内容一起滚走，背景图则始终贴住元素本身。 */
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.34) 0%,
+    rgb(255 255 255 / 0.08) 38%,
+    rgb(255 255 255 / 0) 58%,
+    rgb(255 255 255 / 0.22) 100%
+  );
+  border: 1px solid rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 rgb(255 255 255 / 0.25),
+    0 10px 30px rgb(0 0 0 / 0.1);
+}
+
+.dark .mi-liquid {
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.2) 0%,
+    rgb(255 255 255 / 0.04) 38%,
+    rgb(255 255 255 / 0) 58%,
+    rgb(255 255 255 / 0.1) 100%
+  );
+  border-color: rgb(255 255 255 / 0.22);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    0 10px 30px rgb(0 0 0 / 0.4);
+}
+
+/* （2026-12-05 20:40）液态玻璃打开时，内容区里的 el-card 也换成玻璃。
+   不这么做的话，半透明面板上会贴着一堆纯白卡片，「玻璃」立刻变成「贴纸」。
+   .mi-glass 由 layouts/default.vue 在 liquid 生效时挂到页面容器上。
+   （2026-12-05 23:59）底色 / 描边 / 高光 / 模糊改走 --mi-glass-* 变量（见文件末尾的变量表），
+   原来写死的 blur(10px) 与 rgb 常量已去掉；深色主题只在 .dark 里换变量值，
+   不再把同一条规则写两遍（两套规则最容易随时间漂移成不一致）。 */
+.mi-glass .el-card {
+  background-color: var(--mi-glass-panel-bg);
+  background-image: var(--mi-glass-sheen);
+  backdrop-filter: var(--mi-glass-filter);
+  -webkit-backdrop-filter: var(--mi-glass-filter);
+  border-color: var(--mi-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--mi-glass-glow),
+    var(--mi-glass-shadow-sm);
+}
+
+/* 顶栏当前项的高亮胶囊也走玻璃：否则它是整条顶栏里唯一不透明的东西 */
+.mi-glass .top-item.active {
+  background: rgb(255 255 255 / 0.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+
+.dark .mi-glass .top-item.active {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* （2026-12-05 21:08）顶栏三块只有 44px 高、文字直接压在上面，
+   所以给它一个不透明度下限：用户把容器拖到 0.6 时顶栏仍然读得清。
+   （2026-12-05 23:05）改为**变量驱动**：背景 + 模糊全由 --mi-topbar-* 决定，
+   不再依赖 .mi-wall / .mi-surface / .mi-surface-blur 这些类是否挂上 ——
+   之前靠「:not(.mi-wall) 擦成透明」，一旦状态类没挂上，顶栏就直接消失（用户实测撞到）。 */
+.mi-topbar-surface {
+  background-color: rgb(255 255 255 / var(--mi-topbar-alpha, 0));
+  backdrop-filter: blur(calc(var(--mi-topbar-blur, 0px) + var(--mi-liquid-extra, 0px)))
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+  -webkit-backdrop-filter: blur(calc(var(--mi-topbar-blur, 0px) + var(--mi-liquid-extra, 0px)))
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+}
+
+.dark .mi-topbar-surface {
+  background-color: rgb(38 38 38 / var(--mi-topbar-alpha, 0));
+}
+
+/* （2026-12-05 23:59）液态玻璃控件层的统一材质。
+   以前只有 .mi-liquid 和 .mi-glass .el-card 两处手写材质，控件一多就重复到没法维护；
+   这里把「三档底色 + 掠射反光 + 两档模糊 + 描边/高光/投影」全部提成变量，
+   下面的控件规则只做「选择器 → 变量」的映射，深色主题只覆盖变量值。
+   不透明度硬约束：正文面（输入框内部、表格行）--mi-glass-field-bg 恒 >= 0.6。
+   模糊一律从 --mi-surface-blur + --mi-liquid-extra 派生，不写死 px；
+   饱和度/亮度沿用 useUiPrefs.ts 写入的 --mi-liquid-sat / --mi-liquid-bright。 */
+:root {
+  /* 三档底色：面板（对话框/抽屉/卡片）、正文面（输入框/表格行）、薄面（表头/按钮/tabs/分页） */
+  --mi-glass-panel-bg: rgb(255 255 255 / 0.45);
+  --mi-glass-field-bg: rgb(255 255 255 / 0.66);
+  --mi-glass-thin-bg: rgb(255 255 255 / 0.4);
+  --mi-glass-stripe-bg: rgb(255 255 255 / 0.56);
+  --mi-glass-hover-bg: rgb(255 255 255 / 0.8);
+  /* 弹层遮罩（比 EP 默认的 0.5 淡，壁纸还能透出来） */
+  --mi-glass-overlay: rgb(0 0 0 / 0.28);
+  /* 描边 / 内高光 / 外投影 */
+  --mi-glass-border: rgb(255 255 255 / 0.55);
+  --mi-glass-line: rgb(255 255 255 / 0.5);
+  --mi-glass-glow: rgb(255 255 255 / 0.85);
+  --mi-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.1);
+  --mi-glass-shadow-sm: 0 6px 18px rgb(0 0 0 / 0.06);
+  /* 有语义色的按钮只加这一层内高光，底色保持不动（主操作不能被玻璃化） */
+  --mi-glass-btn-glow: 0.32;
+  /* 掠射反光：用 background-image 而不是 ::after/::before ——
+     内容区是滚动容器，伪元素会跟着内容滚走，还会挡住点击；背景图始终贴在元素本身上。 */
+  --mi-glass-sheen-hi: 0.32;
+  --mi-glass-sheen-mid: 0.07;
+  --mi-glass-sheen-lo: 0.2;
+  --mi-glass-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / var(--mi-glass-sheen-hi)) 0%,
+    rgb(255 255 255 / var(--mi-glass-sheen-mid)) 38%,
+    rgb(255 255 255 / 0) 58%,
+    rgb(255 255 255 / var(--mi-glass-sheen-lo)) 100%
+  );
+  /* 模糊两档：主档给面板，薄档给表头/输入框/分页这些小块（小块糊太狠会糊成一片） */
+  --mi-glass-blur-ratio: 1;
+  --mi-glass-thin-blur-ratio: 0.6;
+  --mi-glass-filter: blur(
+      calc((var(--mi-surface-blur, 8px) + var(--mi-liquid-extra, 0px)) * var(--mi-glass-blur-ratio))
+    )
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+  --mi-glass-filter-thin: blur(
+      calc((var(--mi-surface-blur, 8px) + var(--mi-liquid-extra, 0px)) * var(--mi-glass-thin-blur-ratio))
+    )
+    saturate(var(--mi-liquid-sat, 100%)) brightness(var(--mi-liquid-bright, 1));
+}
+
+/* 深色主题：同一套规则，只换数值。白色薄纱换成半透明深灰，
+   否则深色壁纸透上来一层白，行内文字会发灰。 */
+.dark {
+  --mi-glass-panel-bg: rgb(30 30 32 / 0.6);
+  --mi-glass-field-bg: rgb(30 30 32 / 0.78);
+  --mi-glass-thin-bg: rgb(30 30 32 / 0.55);
+  --mi-glass-stripe-bg: rgb(36 36 38 / 0.72);
+  --mi-glass-hover-bg: rgb(52 52 56 / 0.82);
+  --mi-glass-overlay: rgb(0 0 0 / 0.45);
+  --mi-glass-border: rgb(255 255 255 / 0.22);
+  --mi-glass-line: rgb(255 255 255 / 0.14);
+  --mi-glass-glow: rgb(255 255 255 / 0.28);
+  --mi-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+  --mi-glass-shadow-sm: 0 6px 18px rgb(0 0 0 / 0.3);
+  --mi-glass-btn-glow: 0.22;
+  --mi-glass-sheen-hi: 0.18;
+  --mi-glass-sheen-mid: 0.04;
+  --mi-glass-sheen-lo: 0.09;
+}
+
+/* （2026-12-05 23:59）表格：表头玻璃化，行只做半透明、不挂 backdrop-filter。
+   长表格每行都开模糊会直接把低端机的合成器打满，而且行内文字多，糊了反而更难看；
+   行底色 0.66（深色 0.78）就是为了「壁纸再花也读得清」。
+   底色/描边/斑马纹全部改 EP 自己的 CSS 变量，避免和它的 hover、固定列规则打特异性官司。 */
+.mi-glass .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: var(--mi-glass-field-bg);
+  --el-table-header-bg-color: var(--mi-glass-thin-bg);
+  --el-table-row-hover-bg-color: var(--mi-glass-hover-bg);
+  --el-table-current-row-bg-color: var(--mi-glass-hover-bg);
+  --el-table-expanded-cell-bg-color: var(--mi-glass-field-bg);
+  --el-table-border-color: var(--mi-glass-line);
+  background-color: transparent;
+}
+
+/* 表头是 sticky 的，挂 blur 后滚动时下面的行会被磨砂掉，正好是想要的效果 */
+.mi-glass .el-table th.el-table__cell {
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* 斑马纹：EP 的斑马行直接吃 --el-fill-color-lighter，
+   改这个变量比覆盖 td 背景安全 —— hover 规则的优先级仍然高于斑马纹。 */
+.mi-glass .el-table--striped {
+  --el-fill-color-lighter: var(--mi-glass-stripe-bg);
+}
+
+/* （2026-12-05 23:59）表单控件：输入框 / 文本域 / 选择器内部是正文面，用 0.66 / 0.78 那一档。
+   故意不碰 EP 的 box-shadow 描边环：聚焦高亮和校验红框都靠它，覆盖了用户就看不到错误态了。 */
+.mi-glass .el-input__wrapper,
+.mi-glass .el-textarea__inner,
+.mi-glass .el-select__wrapper {
+  background-color: var(--mi-glass-field-bg);
+  background-image: var(--mi-glass-sheen);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* （2026-12-05 23:59）按钮。
+   1) 默认按钮（无 type）与 text/link 之外的按钮：整块换成玻璃，hover 走 EP 的 --el-button-* 变量，
+      这样 hover/active/disabled 三态还是 EP 自己在管，不用我们再写一遍。 */
+.mi-glass .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link) {
+  --el-button-bg-color: var(--mi-glass-thin-bg);
+  --el-button-hover-bg-color: var(--mi-glass-hover-bg);
+  --el-button-active-bg-color: var(--mi-glass-hover-bg);
+  --el-button-border-color: var(--mi-glass-border);
+  --el-button-hover-border-color: var(--mi-glass-glow);
+  background-image: var(--mi-glass-sheen);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* 2) plain 按钮：保留自己的语义色相（用 color-mix 把它自己的底色兑透明），
+      只在壁纸上变成一层淡色玻璃，不整块变白。 */
+.mi-glass .el-button.is-plain:not(.is-text):not(.is-link) {
+  background-color: color-mix(in srgb, var(--el-button-bg-color) 62%, transparent);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* 3) primary / success / warning / danger / info 这类实色按钮：加一层很轻的内高光就停手。
+      绝不允许改成透明 —— 主操作按钮是页面上最该被一眼找到的东西。 */
+.mi-glass .el-button--primary:not(.is-plain):not(.is-text):not(.is-link),
+.mi-glass .el-button--success:not(.is-plain):not(.is-text):not(.is-link),
+.mi-glass .el-button--warning:not(.is-plain):not(.is-text):not(.is-link),
+.mi-glass .el-button--danger:not(.is-plain):not(.is-text):not(.is-link),
+.mi-glass .el-button--info:not(.is-plain):not(.is-text):not(.is-link) {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / var(--mi-glass-btn-glow)) 0%,
+    rgb(255 255 255 / 0) 62%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--mi-glass-btn-glow));
+}
+
+/* （2026-12-05 23:59）其它容器 */
+/* tabs 头：一条薄玻璃带；.el-tabs__nav-wrap 的 2px 下划线保持 EP 原样 */
+.mi-glass .el-tabs__header {
+  background-color: var(--mi-glass-thin-bg);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+  border-radius: var(--el-border-radius-base) var(--el-border-radius-base) 0 0;
+}
+
+/* 标签：只兑透明、不开模糊（表格里一屏几十个 tag，逐个开 backdrop-filter 直接掉帧） */
+.mi-glass .el-tag {
+  background-color: color-mix(in srgb, var(--el-tag-bg-color) 70%, transparent);
+  border-color: var(--mi-glass-border);
+}
+
+/* 分页：底色走 EP 变量，模糊只加在可点的格子上；当前页仍是主题色实底 */
+.mi-glass .el-pagination {
+  --el-pagination-bg-color: var(--mi-glass-thin-bg);
+  --el-pagination-button-disabled-bg-color: transparent;
+}
+
+.mi-glass .el-pagination .btn-prev,
+.mi-glass .el-pagination .btn-next,
+.mi-glass .el-pagination .el-pager li:not(.is-active) {
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* 空状态：整块给一片很淡的玻璃板；不加 padding，避免挤动页面布局 */
+.mi-glass .el-empty {
+  background-color: var(--mi-glass-thin-bg);
+  border: 1px solid var(--mi-glass-border);
+  border-radius: var(--el-border-radius-base);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+/* 描述列表：主体是正文面（0.66 / 0.78），标签格用薄面 */
+.mi-glass .el-descriptions__body {
+  background-color: var(--mi-glass-field-bg);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+}
+
+.mi-glass .el-descriptions__label.el-descriptions__cell.is-bordered-label {
+  background-color: var(--mi-glass-thin-bg);
+}
+
+/* 折叠面板：直接透明，露出外层卡片/对话框的玻璃即可，再叠一层只会越叠越浑 */
+.mi-glass .el-collapse {
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+  border-color: var(--mi-glass-border);
+}
+
+.mi-glass .el-collapse-item__header,
+.mi-glass .el-collapse-item__wrap {
+  border-bottom-color: var(--mi-glass-line);
+}
+
+/* 提示条：保留类型色相（color-mix 兑透明），否则 warning/error 就和普通卡片没区别了。
+   is-dark（白字实底）不碰，那是「必须一眼看到」的强提示。 */
+.mi-glass .el-alert.is-light {
+  background-color: color-mix(in srgb, var(--el-alert-bg-color) 68%, transparent);
+  backdrop-filter: var(--mi-glass-filter-thin);
+  -webkit-backdrop-filter: var(--mi-glass-filter-thin);
+  box-shadow: inset 0 1px 0 var(--mi-glass-glow);
+}
+
+/* （2026-12-05 23:59）body 层浮层。
+   Element Plus 的 popper / 下拉 / picker / message-box / notification 默认 teleport 到 body
+   （el-dialog 也可能挂 append-to-body），它们不在 .mi-glass 子树里，`.mi-glass .el-popper`
+   这种后代选择器永远命中不了。这里用 :root:has(.mi-glass) 做等价门控：
+   .mi-glass 不存在时一条都不会命中，和「所有规则以 .mi-glass 开头」的守卫效果完全一致；
+   关掉液态玻璃后这些面板回到 EP 原样。 */
+:root:has(.mi-glass) .el-overlay {
+  background-color: var(--mi-glass-overlay);
+}
+
+:root:has(.mi-glass) .el-dialog,
+:root:has(.mi-glass) .el-drawer,
+:root:has(.mi-glass) .el-message-box,
+:root:has(.mi-glass) .el-notification,
+:root:has(.mi-glass) .el-popper.is-light {
+  background-color: var(--mi-glass-panel-bg);
+  background-image: var(--mi-glass-sheen);
+  backdrop-filter: var(--mi-glass-filter);
+  -webkit-backdrop-filter: var(--mi-glass-filter);
+  /* 这里必须写完整的 border 而不是只写 border-color：el-dialog / el-drawer 默认没有边框，
+     只改颜色等于没改，玻璃边缘就少一圈细描边（误以为变量没生效时先看这里）。 */
+  border: 1px solid var(--mi-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--mi-glass-glow),
+    var(--mi-glass-shadow);
+}
+
+/* popper 的小三角还是实色的话，玻璃面板边上会露一个白点 */
+:root:has(.mi-glass) .el-popper.is-light .el-popper__arrow::before {
+  background-color: var(--mi-glass-panel-bg);
+  border-color: var(--mi-glass-border);
+}
+
+/* 下拉与日期面板自己也有底色，玻璃已经在外层 .el-popper 壳上了，
+   这里必须保持透明，否则会叠出第二层（越叠越白、越叠越糊）。 */
+:root:has(.mi-glass) .el-select-dropdown,
+:root:has(.mi-glass) .el-picker-panel {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* 液态玻璃关掉时（没有 .mi-glass）以上所有规则一条都不命中；
+   深色主题也不额外写规则，只在 .dark 里覆盖 --mi-glass-* 变量。 */
+
+
