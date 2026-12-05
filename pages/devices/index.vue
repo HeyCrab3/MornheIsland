@@ -28,7 +28,7 @@
         </el-card>
       </el-col>
       <el-col :xs="12" :sm="6">
-        <el-card shadow="hover" class="stat-card mb-4">
+        <el-card shadow="hover" class="stat-card mb-4" data-tour="dev-online">
           <div class="text-xs text-gray-400 mb-1">{{ $t('pages.devices.extra.grpcOnline') }}</div>
           <div class="text-2xl font-bold" style="color: #34d399">{{ summary.grpcOnline }}</div>
         </el-card>
@@ -77,7 +77,7 @@
           </el-button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-4" data-tour="dev-list">
           <el-card
             v-for="d in visibleGrpc"
             :key="d.cuid"
@@ -107,7 +107,15 @@
                     <el-tag size="small" type="warning" effect="plain" class="shrink-0">{{ $t('pages.devices.extra.pendingOwnership') }}</el-tag>
                   </el-tooltip>
                 </div>
-                <div class="text-xs text-gray-400 font-mono truncate">{{ d.cuid }}</div>
+                <!-- （2026-12-06 01:22）CUID 那一行右侧给出设备详情入口 -->
+                <div class="text-xs text-gray-400 font-mono flex items-center gap-2 min-w-0">
+                  <span class="truncate">{{ d.cuid }}</span>
+                  <NuxtLink
+                    data-tour="dev-detail"
+                    :to="`/devices/${d.cuid}`"
+                    class="font-sans shrink-0 text-blue-500 hover:underline"
+                  >{{ $t('pages.devices.detail.title') }} ›</NuxtLink>
+                </div>
               </div>
               <span class="status-dot" :class="{ online: d.online }" :title="d.online ? $t('dashboard.online') : $t('dashboard.offline')" />
             </div>
@@ -279,6 +287,7 @@
 
 <script setup lang="ts">
 import { Monitor, Refresh } from "@element-plus/icons-vue";
+import { isDemoTour, DEMO_DEVICES } from "@/composables/useTour";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import {
   AlertDialog,
@@ -301,12 +310,28 @@ const summary = reactive({ total: 0, grpc: 0, grpcOnline: 0, static: 0, classes:
 
 /** 两种接入方式并存，用这个切换看哪一类 */
 const mode = ref<"all" | "grpc" | "static">("all");
-const visibleGrpc = computed(() => (mode.value === "static" ? [] : clients.value));
+const demoActive = computed(() => isDemoTour("devices"));
+const visibleGrpc = computed(() => {
+  const base = mode.value === "static" ? [] : clients.value;
+  return demoActive.value ? [...DEMO_DEVICES, ...base] : base;
+});
 const visibleStatic = computed(() => (mode.value === "grpc" ? [] : staticDevices.value));
 
 const classCount = computed(
   () => new Set(clients.value.map((c) => c.identity).filter(Boolean)).size,
 );
+
+/** 导览期间统计也补上示例三台的数字，否则顶上全是 0，讲不通 */
+watch(demoActive, (on) => {
+  if (on) {
+    summary.total = Math.max(summary.total, 3);
+    summary.grpc = Math.max(summary.grpc, 3);
+    summary.grpcOnline = Math.max(summary.grpcOnline, 2);
+    summary.classes = Math.max(summary.classes, 3);
+  } else {
+    fetchAll();
+  }
+});
 
 function auth() {
   return { Authorization: `Bearer ${localStorage.getItem("token")}` };

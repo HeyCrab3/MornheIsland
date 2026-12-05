@@ -2,74 +2,65 @@
   <div>
     <HomeWelcomeBanner />
     <HomeQuickStartupGuide />
-    <h1 class="text-2xl font-semibold mb-1">{{ $t('dashboard.title') }}</h1>
-    <p class="text-sm text-gray-500 mb-6">
-      {{ $t('dashboard.subtitle') }}
-    </p>
-
-    <!-- 平台概览：全站规模，让新用户一眼知道这里不是空壳 -->
-    <el-card shadow="never" class="mb-6">
-      <div class="pb-head">
-        <span class="font-medium">{{ $t('dashboard.platformOverview') }}</span>
-        <span class="text-xs text-gray-400">{{ $t('dashboard.platformOverviewHint') }}</span>
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold mb-1">{{ $t('dashboard.title') }}</h1>
+        <p class="text-sm text-gray-500">{{ $t('dashboard.subtitle') }}</p>
       </div>
-      <div class="pb-grid">
-        <div v-for="item in platformCards" :key="item.label" class="pb-item">
-          <div class="pb-value">{{ item.value }}</div>
-          <div class="pb-label">{{ item.label }}</div>
-          <div v-if="item.hint" class="pb-hint" :title="item.hint">{{ item.hint }}</div>
-        </div>
+      <div class="page-head-actions">
+        <el-button @click="navigateTo('/exams')">
+          <el-icon class="mr-1"><EditPen /></el-icon>{{ $t('dashboard.configureExams') }}
+        </el-button>
+        <el-button @click="openBoard">
+          <el-icon class="mr-1"><Picture /></el-icon>{{ $t('dashboard.viewBoard') }}
+        </el-button>
       </div>
-    </el-card>
+    </div>
 
-    <!-- 考试安排入口：看板里的考试覆盖规则不显眼，这里给个明显入口 -->
-    <el-card shadow="hover" class="mb-6">
-      <div class="flex items-center gap-4 flex-wrap">
-        <div class="exam-entry-icon">
-          <el-icon :size="20" color="#fff"><EditPen /></el-icon>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="font-semibold text-base">{{ $t('dashboard.examEntry') }}</div>
-          <div class="text-xs text-gray-500 mt-0.5 leading-relaxed">
-            {{ $t('dashboard.examEntryDesc') }}
-          </div>
-        </div>
-        <div class="flex gap-2 shrink-0">
-          <el-button type="primary" @click="navigateTo('/exams')">
-            <el-icon class="mr-1"><EditPen /></el-icon>{{ $t('dashboard.configureExams') }}
-          </el-button>
-          <el-button @click="openBoard">
-            <el-icon class="mr-1"><Picture /></el-icon>{{ $t('dashboard.viewBoard') }}
-          </el-button>
-        </div>
-      </div>
-    </el-card>
-
-    <!-- 统计卡片 -->
-    <el-row :gutter="16" class="mb-2">
-      <el-col :xs="12" :sm="12" :md="6" v-for="card in statCards" :key="card.label">
-        <el-card shadow="hover" class="stat-card mb-4">
-          <div class="flex items-center justify-between">
-            <div class="min-w-0">
-              <div class="text-xs text-gray-400 mb-1">{{ card.label }}</div>
-              <div class="text-2xl font-bold">
-                {{ card.value }}
-              </div>
-              <div v-if="card.hint" class="text-[11px] text-gray-400 mt-1 truncate" :title="card.hint">
-                {{ card.hint }}
-              </div>
+    <el-row :gutter="16" class="mb-4">
+      <!-- 待处理：把「配得对不对」这件事顶到首屏，而不是让用户自己数 -->
+      <el-col :xs="24" :lg="14">
+        <el-card shadow="never" data-tour="dash-todo" class="h-full mb-4 lg:mb-0">
+          <template #header>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium">{{ $t('dashboard.todo.title') }}</span>
+              <span class="text-xs text-gray-400 truncate">{{ $t('dashboard.todo.hint') }}</span>
             </div>
-            <div class="stat-icon" :style="{ background: card.gradient }">
-              <el-icon size="20" color="#fff"
-                ><component :is="card.icon"
-              /></el-icon>
+          </template>
+          <div v-if="todoItems.length" class="todo-list">
+            <div v-for="item in todoItems" :key="item.key" class="todo-row" @click="navigateTo(item.to)">
+              <span class="todo-dot" :class="item.level" />
+              <div class="min-w-0 flex-1">
+                <div class="todo-title">{{ item.title }}</div>
+                <div class="todo-desc">{{ item.desc }}</div>
+              </div>
+              <el-icon class="todo-go"><ArrowRight /></el-icon>
             </div>
           </div>
+          <div v-else class="todo-empty">
+            <el-icon :size="18" class="text-green-500"><CircleCheck /></el-icon>
+            <span>{{ $t('dashboard.todo.empty') }}</span>
+          </div>
+        </el-card>
+      </el-col>
+
+      <!-- 概况：账号内四项（原四张统计卡）+ 全站一行（原「平台概览」五项），合并成一块 -->
+      <el-col :xs="24" :lg="10">
+        <el-card shadow="never" data-tour="dash-overview" class="h-full mb-4 lg:mb-0">
+          <template #header><span class="font-medium">{{ $t('dashboard.overview.title') }}</span></template>
+          <div class="ov-grid">
+            <div v-for="c in statCards" :key="c.label" class="ov-item">
+              <div class="ov-value">{{ c.value }}</div>
+              <div class="ov-label">{{ c.label }}</div>
+              <div v-if="c.hint" class="ov-hint" :title="c.hint">{{ c.hint }}</div>
+            </div>
+          </div>
+          <div v-if="platformLine" class="ov-platform" :title="platformLine">{{ platformLine }}</div>
         </el-card>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16">
+        <el-row :gutter="16">
       <!-- 公告 -->
       <el-col :xs="24" :lg="8">
         <el-card :header="$t('dashboard.notices')" class="mb-4 lg:mb-0">
@@ -86,25 +77,6 @@
 
       <!-- 数据区 -->
       <el-col :xs="24" :lg="16">
-        <!-- 资源分布 -->
-        <el-card shadow="hover" class="mb-4">
-          <template #header><span class="font-medium">{{ $t('dashboard.resourceDistribution') }}</span></template>
-          <div v-if="resourceBars.length" class="space-y-3">
-            <div v-for="bar in resourceBars" :key="bar.label">
-              <div class="flex justify-between text-xs mb-1">
-                <span>{{ bar.label }}</span>
-                <span class="text-gray-400">{{ bar.value }}</span>
-              </div>
-              <div class="h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                <div
-                  class="h-full rounded-full transition-all duration-500"
-                  :style="{ width: bar.pct + '%', background: bar.color }"
-                />
-              </div>
-            </div>
-          </div>
-          <div v-else class="text-center text-gray-400 py-8 text-sm">{{ $t('dashboard.noResources') }}</div>
-        </el-card>
 
         <!-- 最近活跃 -->
         <el-card shadow="hover">
@@ -142,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { School, Monitor, Notebook, Lock, EditPen, Picture } from "@element-plus/icons-vue";
+import { School, Monitor, Notebook, Lock, EditPen, Picture, ArrowRight, CircleCheck } from "@element-plus/icons-vue";
 import { usePlatformStore } from "#imports";
 
 const { t } = useI18n();
@@ -264,6 +236,69 @@ const platformCards = computed(() => [
     hint: t('dashboard.cards.devicesHint'),
   },
 ]);
+
+/**
+ * 待处理清单：只看「配没配对」这件事本身。
+ * 数字全部来自首屏已有的 class/list 与 device-overview，不再多打一次接口。
+ */
+const todoItems = computed(() => {
+  const items: { key: string; level: "warn" | "info" | "danger"; title: string; desc: string; to: string }[] = [];
+  const noPlan = stats.classCount - stats.classplanCount;
+  const noPolicy = stats.classCount - stats.policyCount;
+  const offline = deviceSummary.grpc - deviceSummary.grpcOnline;
+
+  if (stats.classCount === 0) {
+    items.push({
+      key: "start",
+      level: "warn",
+      title: t("dashboard.todo.startFirst"),
+      desc: t("dashboard.todo.startFirstDesc"),
+      to: "/quickcreate",
+    });
+    return items;
+  }
+  if (noPlan > 0) {
+    items.push({
+      key: "plan",
+      level: "warn",
+      title: t("dashboard.todo.classesWithoutPlan", { count: noPlan }),
+      desc: t("dashboard.todo.classesWithoutPlanDesc"),
+      to: "/classes",
+    });
+  }
+  if (offline > 0) {
+    items.push({
+      key: "device",
+      level: "danger",
+      title: t("dashboard.todo.devicesOffline", { count: offline }),
+      desc: t("dashboard.todo.devicesOfflineDesc"),
+      to: "/devices",
+    });
+  }
+  if (noPolicy > 0) {
+    items.push({
+      key: "policy",
+      level: "info",
+      title: t("dashboard.todo.classesWithoutPolicy", { count: noPolicy }),
+      desc: t("dashboard.todo.classesWithoutPolicyDesc"),
+      to: "/classes",
+    });
+  }
+  return items;
+});
+
+/** 全站五项压成一行，避免再占一整块卡片 */
+const platformLine = computed(() => {
+  if (!platformStats.users && !platformStats.classes) return "";
+  return t("dashboard.overview.platformLine", {
+    users: formatCount(platformStats.users),
+    classes: formatCount(platformStats.classes),
+    schools: formatCount(platformStats.schools),
+    resources: formatCount(platformStats.resourceTotal),
+    online: formatCount(platformStats.deviceOnline),
+    total: formatCount(platformStats.deviceTotal),
+  });
+});
 
 async function loadPlatformStats() {
   try {
@@ -448,5 +483,125 @@ onMounted(async () => {
   .pb-value {
     font-size: 20px;
   }
+}
+
+/* 页头：标题与快捷入口同排，省掉「考试安排」那整行卡片 */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.page-head-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 768px) {
+  .page-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* 待处理清单 */
+.todo-list {
+  display: flex;
+  flex-direction: column;
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+.todo-row:last-child {
+  border-bottom: none;
+}
+.todo-row:hover {
+  background: var(--mi-brand-light);
+}
+.todo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.todo-dot.warn {
+  background: #f59e0b;
+}
+.todo-dot.info {
+  background: #409eff;
+}
+.todo-dot.danger {
+  background: #f56c6c;
+}
+.todo-title {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.todo-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-go {
+  color: var(--el-text-color-placeholder);
+  flex: none;
+}
+.todo-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  padding: 18px 6px;
+}
+
+/* 概况：2×2 网格 + 一行全站 */
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.ov-item {
+  min-width: 0;
+}
+.ov-value {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ov-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
+}
+.ov-hint {
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-platform {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-extra-light);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

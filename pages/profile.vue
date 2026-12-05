@@ -21,11 +21,11 @@
         <el-button class="w-full" @click="navigateTo('/security')">
           <el-icon class="mr-1"><Key /></el-icon>{{ $t('pages.profile.extra.securityEntry') }}
         </el-button>
-
+        <br/>
         <el-button class="w-full" @click="doLogout">
           <el-icon class="mr-1"><SwitchButton /></el-icon>{{ $t('sidebar.logout') }}
         </el-button>
-
+        <br/>
         <el-button class="w-full" type="danger" plain @click="startDeleteAccount">
           <el-icon class="mr-1"><WarningFilled /></el-icon>{{ $t('pages.profile.extra.deleteService') }}
         </el-button>

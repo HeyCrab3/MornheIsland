@@ -15,22 +15,62 @@
       </div>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon class="mb-4 max-w-4xl">
-      <template #title>{{ $t('pages.schools.index.extra.howSchoolsWork') }}</template>
-      {{ $t('pages.schools.index.extra.howBeforeCreate') }}<b>{{ $t('pages.schools.index.createSchool') }}</b>{{ $t('pages.schools.index.extra.howAfterCreate') }}
-      {{ $t('pages.schools.index.extra.howBeforeCandidate') }}<b>{{ $t('pages.schools.index.extra.howCandidateBold') }}</b>{{ $t('pages.schools.index.extra.howAfterCandidate') }}
-      <br />
-      {{ $t('pages.schools.index.extra.howBeforeInvite') }}<b>{{ $t('pages.schools.index.extra.howInviteBold1') }}</b>{{ $t('pages.schools.index.extra.howMidInvite') }}<b>{{ $t('pages.schools.index.extra.howInviteBold2') }}</b>{{ $t('pages.schools.index.extra.howAfterInvite') }}
-      {{ $t('pages.schools.index.extra.howNoOrgHint') }}
-    </el-alert>
+    <!-- （2026-12-06 00:28）学校管理重做：统计条 + 搜索 + 卡片上分开显示班级/设备/在线数 -->
+    <div class="sc-stats">
+      <div class="sc-stat">
+        <div class="v">{{ schools.length }}</div>
+        <div class="l">{{ $t('pages.schools.index.extra.statTotal') }}</div>
+      </div>
+      <div class="sc-stat">
+        <div class="v">{{ ownedCount }}</div>
+        <div class="l">{{ $t('pages.schools.index.extra.statOwned') }}</div>
+      </div>
+      <div class="sc-stat">
+        <div class="v">{{ totalClasses }}</div>
+        <div class="l">{{ $t('pages.schools.index.extra.statClasses') }}</div>
+      </div>
+      <div class="sc-stat is-ok">
+        <div class="v">{{ onlineDevices }}<span class="sub">/{{ totalDevices }}</span></div>
+        <div class="l">{{ $t('pages.schools.index.extra.statDevices') }}</div>
+      </div>
+    </div>
+
+    <div class="sc-toolbar">
+      <el-input
+        v-model="keyword"
+        :placeholder="$t('pages.schools.index.extra.searchPlaceholder')"
+        clearable
+        class="sc-search"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+      <span class="sc-count">
+        {{ $t('pages.schools.index.extra.showing', { n: filtered.length, total: schools.length }) }}
+      </span>
+      <el-button :loading="loading" @click="load">{{ $t('pages.schools.index.extra.refresh') }}</el-button>
+    </div>
+
+    <el-collapse class="sc-notice">
+      <el-collapse-item :title="$t('pages.schools.index.extra.howSchoolsWork')" name="how">
+        <div class="text-xs leading-relaxed text-gray-500">
+          {{ $t('pages.schools.index.extra.howBeforeCreate') }}<b>{{ $t('pages.schools.index.createSchool') }}</b>{{ $t('pages.schools.index.extra.howAfterCreate') }}
+          {{ $t('pages.schools.index.extra.howBeforeCandidate') }}<b>{{ $t('pages.schools.index.extra.howCandidateBold') }}</b>{{ $t('pages.schools.index.extra.howAfterCandidate') }}
+          <br />
+          {{ $t('pages.schools.index.extra.howBeforeInvite') }}<b>{{ $t('pages.schools.index.extra.howInviteBold1') }}</b>{{ $t('pages.schools.index.extra.howMidInvite') }}<b>{{ $t('pages.schools.index.extra.howInviteBold2') }}</b>{{ $t('pages.schools.index.extra.howAfterInvite') }}
+          {{ $t('pages.schools.index.extra.howNoOrgHint') }}
+        </div>
+      </el-collapse-item>
+    </el-collapse>
 
     <div v-loading="loading" class="min-h-40">
-      <div v-if="schools.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div v-if="filtered.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <el-card
-          v-for="s in schools"
+          v-for="s in filtered"
           :key="s.id"
           shadow="hover"
-          class="cursor-pointer"
+          class="school-card cursor-pointer"
           @click="openSchool(s.id)"
         >
           <div class="flex items-start gap-3">
@@ -44,17 +84,28 @@
                   {{ roleLabel(s.role) }}
                 </el-tag>
               </div>
-              <div class="text-xs text-gray-400 mt-1">
-                {{ $t('pages.schools.index.extra.classDeviceCount', { classes: s.classCount, devices: s.deviceCount }) }}
-                <span v-if="s.onlineDeviceCount" class="text-emerald-500">
-                  （{{ $t('pages.schools.index.extra.onlineSuffix', { n: s.onlineDeviceCount }) }}）
+              <div class="sc-metrics">
+                <span class="sc-metric">
+                  <b>{{ s.classCount }}</b> {{ $t('pages.schools.index.extra.metricClasses') }}
+                </span>
+                <span class="sc-metric">
+                  <b>{{ s.deviceCount }}</b> {{ $t('pages.schools.index.extra.metricDevices') }}
+                </span>
+                <span class="sc-metric" :class="{ 'is-on': s.onlineDeviceCount > 0 }">
+                  <b>{{ s.onlineDeviceCount }}</b> {{ $t('pages.schools.index.extra.metricOnline') }}
                 </span>
               </div>
             </div>
+            <el-icon class="sc-go"><ArrowRight /></el-icon>
           </div>
         </el-card>
       </div>
 
+      <el-empty
+        v-else-if="schools.length"
+        :image-size="100"
+        :description="$t('pages.schools.index.extra.noMatch')"
+      />
       <el-empty v-else :image-size="100" :description="$t('pages.schools.index.noSchools')">
         <el-button type="primary" @click="createVisible = true">{{ $t('pages.schools.index.createSchool') }}</el-button>
         <el-button @click="navigateTo('/classes')">{{ $t('pages.schools.index.extra.goToClasses') }}</el-button>
@@ -87,7 +138,7 @@
 </template>
 
 <script setup lang="ts">
-import { OfficeBuilding, Plus } from "@element-plus/icons-vue";
+import { OfficeBuilding, Plus, Search, ArrowRight } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
 definePageMeta({ protected: true, title: "pageTitle.schools" });
@@ -158,6 +209,24 @@ function openSchool(id: string) {
   navigateTo(`/schools/${id}`);
 }
 
+// （2026-12-06 00:40）顶部统计与搜索：后端 /schools 每条已带 classCount / deviceCount / onlineDeviceCount
+const keyword = ref("");
+const ownedCount = computed(() => schools.value.filter((s: any) => s.role === "owner").length);
+const totalClasses = computed(() =>
+  schools.value.reduce((n: number, s: any) => n + (Number(s.classCount) || 0), 0),
+);
+const totalDevices = computed(() =>
+  schools.value.reduce((n: number, s: any) => n + (Number(s.deviceCount) || 0), 0),
+);
+const onlineDevices = computed(() =>
+  schools.value.reduce((n: number, s: any) => n + (Number(s.onlineDeviceCount) || 0), 0),
+);
+const filtered = computed(() => {
+  const k = keyword.value.trim().toLowerCase();
+  if (!k) return schools.value;
+  return schools.value.filter((s: any) => String(s.name || "").toLowerCase().includes(k));
+});
+
 onMounted(load);
 </script>
 
@@ -173,4 +242,103 @@ onMounted(load);
   color: var(--el-color-primary);
   flex-shrink: 0;
 }
-</style>
+/* （2026-12-06 00:42）学校列表重做：统计条 / 搜索栏 / 折叠说明 / 卡片指标 */
+.sc-stats {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.sc-stat {
+  flex: 1 1 150px;
+  min-width: 140px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-blank);
+}
+.sc-stat .v {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-primary);
+}
+.sc-stat .v .sub {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  margin-left: 2px;
+}
+.sc-stat .l {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.sc-stat.is-ok .v {
+  color: var(--el-color-success);
+}
+
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.sc-search {
+  width: 240px;
+}
+.sc-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-left: auto;
+}
+
+.sc-notice {
+  margin-bottom: 14px;
+  border: none;
+}
+.sc-notice :deep(.el-collapse-item__header) {
+  height: 34px;
+  line-height: 34px;
+  border-bottom: none;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background: transparent;
+}
+.sc-notice :deep(.el-collapse-item__wrap) {
+  border-bottom: none;
+  background: transparent;
+}
+.sc-notice :deep(.el-collapse-item__content) {
+  padding-bottom: 4px;
+}
+
+.sc-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.sc-metric b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-primary);
+  margin-right: 2px;
+}
+.sc-metric.is-on b {
+  color: var(--el-color-success);
+}
+
+.sc-go {
+  color: var(--el-text-color-placeholder);
+  align-self: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.school-card:hover .sc-go {
+  color: var(--el-color-primary);
+  transform: translateX(2px);
+}</style>

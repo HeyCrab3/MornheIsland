@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="flex items-center justify-between mb-5">
+    <div class="cls-head">
       <div>
         <h1 class="text-2xl font-semibold mb-1">{{ $t('sidebar.items.classes') }}</h1>
         <p class="text-sm text-gray-500">
@@ -12,17 +12,64 @@
       </el-button>
     </div>
 
-    <el-alert type="error" class="mb-4" :closable="false">
-      <template #title>
-        <span class="font-medium">{{ $t("pages.classes.thirdParty.title") }}</span>
-      </template>
-      <div class="text-xs leading-relaxed">
-        <p>{{ $t("pages.classes.thirdParty.p1") }}</p>
-        <p>{{ $t("pages.classes.thirdParty.p2") }}</p>
-        <p>{{ $t("pages.classes.thirdParty.p3") }}</p>
-        <p>{{ $t("pages.classes.thirdParty.p4") }}</p>
+    <!-- （2026-12-06 00:20）班级管理重做：先给四个数，再给一排筛选，卡片上直接看资源配置齐没齐 -->
+    <div class="cls-stats" data-tour="cls-stats">
+      <div class="cls-stat">
+        <div class="v">{{ allClasses.length }}</div>
+        <div class="l">{{ $t('pages.classes.index.extra.statTotal') }}</div>
       </div>
-    </el-alert>
+      <div class="cls-stat is-ok">
+        <div class="v">{{ readyCount }}</div>
+        <div class="l">{{ $t('pages.classes.index.extra.statReady') }}</div>
+      </div>
+      <div class="cls-stat is-warn">
+        <div class="v">{{ allClasses.length - readyCount }}</div>
+        <div class="l">{{ $t('pages.classes.index.extra.statMissing') }}</div>
+      </div>
+      <div class="cls-stat">
+        <div class="v">{{ orgCount }}</div>
+        <div class="l">{{ $t('pages.classes.index.extra.statOrgs') }}</div>
+      </div>
+    </div>
+
+    <div class="cls-toolbar" data-tour="cls-toolbar">
+      <el-input
+        v-model="keyword"
+        :placeholder="$t('pages.classes.index.extra.searchPlaceholder')"
+        clearable
+        class="cls-search"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+      <el-select
+        v-model="orgFilter"
+        clearable
+        :placeholder="$t('pages.classes.index.extra.allOrgs')"
+        class="cls-org"
+      >
+        <el-option :label="$t('pages.classes.index.extra.allOrgs')" value="" />
+        <el-option v-for="o in orgOptions" :key="o" :label="o" :value="o" />
+      </el-select>
+      <el-switch
+        v-model="onlyIncomplete"
+        :active-text="$t('pages.classes.index.extra.onlyIncomplete')"
+      />
+      <span class="cls-count">
+        {{ $t('pages.classes.index.extra.showing', { n: filtered.length, total: classes.length }) }}
+      </span>
+    </div>
+
+    <el-collapse class="cls-notice">
+      <el-collapse-item :title="$t('pages.classes.thirdParty.title')" name="third">
+        <div class="text-xs leading-relaxed space-y-1 text-gray-500">
+          <p v-for="k in ['p1', 'p2', 'p3', 'p4']" :key="k">
+            {{ $t(`pages.classes.thirdParty.${k}`) }}
+          </p>
+        </div>
+      </el-collapse-item>
+    </el-collapse>
 
     <!-- 同机构班级升级提示（用户主动点击，不做任何自动迁移） -->
     <el-alert
@@ -51,11 +98,12 @@
     <!-- 班级卡片网格 -->
     <div v-loading="loading" class="min-h-40">
       <div
-        v-if="classes.length"
+        v-if="filtered.length"
         class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+        data-tour="cls-card"
       >
         <el-card
-          v-for="cls in classes"
+          v-for="cls in filtered"
           :key="cls._id"
           shadow="hover"
           class="class-card"
@@ -66,8 +114,16 @@
                 {{ (cls.name || cls.identity || "?").charAt(0) }}
               </div>
               <div class="min-w-0">
-                <div class="font-semibold text-base truncate">
-                  {{ cls.name || cls.identity }}
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold text-base truncate">
+                    {{ cls.name || cls.identity }}
+                  </span>
+                  <el-tag
+                    v-if="cls.viaGrant"
+                    size="small"
+                    type="warning"
+                    effect="plain"
+                  >{{ $t('pages.classes.index.extra.viaGrant') }}</el-tag>
                 </div>
                 <div class="text-xs text-gray-400 font-mono truncate">
                   {{ cls.identity }}
@@ -85,8 +141,20 @@
             </el-tag>
           </div>
 
-          <!-- 资源关联进度 -->
-          <div class="mt-4">
+          <!-- 资源清单：哪一项没绑一眼能看出来，不用进详情页数 -->
+          <div class="cc-chips">
+            <span
+              v-for="chip in resourceChips(cls)"
+              :key="chip.key"
+              class="cc-chip"
+              :class="chip.ok ? 'is-ok' : 'is-miss'"
+            >
+              {{ chip.label }}
+              <span class="cc-chip-mark">{{ chip.ok ? "✓" : "—" }}</span>
+            </span>
+          </div>
+
+          <div class="mt-3">
             <div
               class="flex items-center justify-between text-xs text-gray-400 mb-1.5"
             >
@@ -97,17 +165,15 @@
               :percentage="(requiredLinked(cls) / REQUIRED_KEYS.length) * 100"
               :show-text="false"
               :stroke-width="6"
+              :status="canDeploy(cls) ? 'success' : undefined"
             />
-            <div class="mt-1.5 text-xs text-gray-400">
-              {{ cls.policyId ? $t('pages.classes.index.policyLinked') : $t('pages.classes.index.policyNotLinkedOptional') }}
-            </div>
           </div>
 
           <div class="mt-4 flex items-center gap-1.5">
             <el-button
               size="small"
               type="primary"
-              @click="navigateTo(`/classes/${cls._id}`)"
+              @click="openClass(cls)"
             >
               {{ $t('pages.classes.index.extra.manage') }}
             </el-button>
@@ -138,6 +204,11 @@
         </el-card>
       </div>
 
+      <el-empty
+        v-else-if="classes.length"
+        :image-size="100"
+        :description="$t('pages.classes.index.extra.noMatch')"
+      />
       <el-empty
         v-else
         :image-size="100"
@@ -296,8 +367,9 @@
 </template>
 
 <script setup lang="ts">
-import { Plus, Download } from "@element-plus/icons-vue";
+import { Plus, Download, Search } from "@element-plus/icons-vue";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
+import { isDemoTour } from "@/composables/useTour";
 
 const { t } = useI18n();
 definePageMeta({ protected: true, title: "pageTitle.classes" });
@@ -341,6 +413,112 @@ function requiredLinked(cls: any): number {
 
 function canDeploy(cls: any): boolean {
   return requiredLinked(cls) === REQUIRED_KEYS.length;
+}
+
+// ── 列表筛选（2026-12-06 00:20）──────────────────────────────────────────────
+// 班级一多就翻不动，所以按关键字 / 机构筛选，再给一个「只看没配齐的」。
+const keyword = ref("");
+const orgFilter = ref("");
+const onlyIncomplete = ref(false);
+
+const orgOptions = computed(
+  () =>
+    [
+      ...new Set(
+        allClasses.value
+          .map((c: any) => String(c.orgName || "").trim())
+          .filter(Boolean),
+      ),
+    ].sort() as string[],
+);
+
+const readyCount = computed(
+  () => allClasses.value.filter((c: any) => canDeploy(c)).length,
+);
+const orgCount = computed(() => orgOptions.value.length);
+
+/** （2026-12-05 21:36）导览期间插三个示例班级，空账号下才有东西可指 */
+const DEMO_CLASSES = [
+  {
+    _id: "demo-class-1",
+    name: "高一3班（示例）",
+    identity: "demo-高一3班",
+    orgName: "示范中学",
+    classplanId: "demo-plan",
+    timelayoutId: "demo-tl",
+    subjectsId: "demo-sub",
+    policyId: "demo-policy",
+    classplan: { name: "高一课表", version: 3 },
+    viaGrant: false,
+    demo: true,
+  },
+  {
+    _id: "demo-class-2",
+    name: "高一4班（示例）",
+    identity: "demo-高一4班",
+    orgName: "示范中学",
+    classplanId: "demo-plan",
+    timelayoutId: "demo-tl",
+    subjectsId: "demo-sub",
+    classplan: { name: "高一课表", version: 3 },
+    viaGrant: false,
+    demo: true,
+  },
+  {
+    _id: "demo-class-3",
+    name: "高二1班（示例）",
+    identity: "demo-高二1班",
+    orgName: "示范中学",
+    classplanId: null,
+    timelayoutId: null,
+    subjectsId: null,
+    viaGrant: true,
+    demo: true,
+  },
+];
+const demoActive = computed(() => isDemoTour("classes"));
+/** 真实班级 + 示例班级（导览结束后自动恢复） */
+const allClasses = computed(() =>
+  demoActive.value ? [...DEMO_CLASSES, ...classes.value] : classes.value,
+);
+
+const filtered = computed(() =>
+  allClasses.value.filter((c: any) => {
+    const org = String(c.orgName || "").trim();
+    if (orgFilter.value && org !== orgFilter.value) return false;
+    if (onlyIncomplete.value && canDeploy(c)) return false;
+    const k = keyword.value.trim().toLowerCase();
+    if (!k) return true;
+    return [c.name, c.identity, org].some((v) =>
+      String(v || "")
+        .toLowerCase()
+        .includes(k),
+    );
+  }),
+);
+
+/** （2026-12-05 21:58）示例班级没有真实 _id，点「管理」只给提示，不要跳到 404 页 */
+function openClass(cls: any) {
+  if (cls.demo) {
+    ElMessage.info(t("tour.classes.demoHint"));
+    return;
+  }
+  navigateTo(`/classes/${cls._id}`);
+}
+
+/** 卡片上的资源小标签：四项里哪项没绑直接显示成灰色 */
+function resourceChips(cls: any) {
+  const map: [string, string][] = [
+    ["classplanId", "pages.classes.index.extra.resClassplan"],
+    ["timelayoutId", "pages.classes.index.extra.resTimelayout"],
+    ["subjectsId", "pages.classes.index.extra.resSubjects"],
+    ["policyId", "pages.classes.index.extra.resPolicy"],
+  ];
+  return map.map(([field, key]) => ({
+    key: field,
+    label: t(key),
+    ok: !!cls[field],
+  }));
 }
 
 async function openPreset(cls: any) {
@@ -494,6 +672,104 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* （2026-12-06 00:20）班级管理重做的样式：统计条 / 筛选条 / 资源小标签 */
+.cls-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.cls-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cls-stat {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--el-bg-color);
+}
+.cls-stat .v {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.cls-stat .l {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.cls-stat.is-ok .v {
+  color: var(--el-color-success);
+}
+.cls-stat.is-warn .v {
+  color: var(--el-color-warning);
+}
+.cls-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cls-search {
+  width: 240px;
+}
+.cls-org {
+  width: 200px;
+}
+.cls-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.cls-notice {
+  margin-bottom: 14px;
+  border: none;
+}
+.cls-notice :deep(.el-collapse-item__header) {
+  font-size: 13px;
+  height: 34px;
+  line-height: 34px;
+  border-bottom: none;
+  color: var(--el-text-color-secondary);
+}
+.cls-notice :deep(.el-collapse-item__wrap) {
+  border-bottom: none;
+}
+.cc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  border: 1px solid transparent;
+}
+.cc-chip.is-ok {
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+  border-color: var(--el-color-success-light-7);
+}
+.cc-chip.is-miss {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-placeholder);
+}
+.cc-chip-mark {
+  font-size: 11px;
+}
 .class-card {
   border-radius: 12px;
   transition:

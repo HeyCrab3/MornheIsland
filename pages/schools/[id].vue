@@ -1,21 +1,28 @@
 <template>
   <div>
-    <div class="flex items-center gap-3 mb-5 flex-wrap">
-      <el-button circle text @click="navigateTo('/schools')">
+    <!-- （2026-12-06 00:52）学校详情重做：标题区 + 统一统计条 + 页签带计数 -->
+    <div class="sh-head">
+      <el-button circle text class="sh-back" @click="navigateTo('/schools')">
         <el-icon><ArrowLeft /></el-icon>
       </el-button>
-      <div class="min-w-0">
-        <div class="flex items-center gap-2">
-          <h1 class="text-xl font-semibold truncate">{{ school?.name || $t('sidebar.items.schools') }}</h1>
-          <el-tag v-if="data" size="small" :type="roleType(data.myRole)" effect="plain">
-            {{ roleLabel(data.myRole) }}
-          </el-tag>
-        </div>
-        <div v-if="school?.aliases?.length" class="text-xs text-gray-400 mt-0.5 truncate">
-          {{ $t('pages.schools.id.extra.formerNames') }}{{ school.aliases.join(" · ") }}
+      <div class="sh-title">
+        <div class="sh-icon"><el-icon :size="20"><OfficeBuilding /></el-icon></div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 class="text-xl font-semibold truncate">{{ school?.name || $t('sidebar.items.schools') }}</h1>
+            <el-tag v-if="data" size="small" :type="roleType(data.myRole)" effect="plain" class="shrink-0">
+              {{ roleLabel(data.myRole) }}
+            </el-tag>
+          </div>
+          <div class="sh-sub truncate">
+            <template v-if="school?.aliases?.length">
+              {{ $t('pages.schools.id.extra.formerNames') }}{{ school.aliases.join(" · ") }}
+            </template>
+            <template v-else>{{ $t('pages.schools.id.extra.subtitle') }}</template>
+          </div>
         </div>
       </div>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="sh-actions">
         <el-button v-if="data?.canManage" size="small" @click="openRename">{{ $t('pages.schools.id.extra.rename') }}</el-button>
         <el-dropdown v-if="data?.myRole === 'owner'" trigger="click" placement="bottom-end">
           <el-button size="small" text>
@@ -34,14 +41,14 @@
       </div>
     </div>
 
-    <div v-if="data" class="flex flex-wrap gap-3 mb-5">
+    <div v-if="data" class="sh-stats">
       <div class="stat-card">
         <div class="stat-num">{{ data.summary.classCount }}</div>
         <div class="stat-label">{{ $t('dashboard.cards.classes') }}</div>
       </div>
       <div
         class="stat-card"
-        :class="{ 'cursor-pointer hover:border-amber-400': data.summary.unconfiguredCount }"
+        :class="{ 'is-link': data.summary.unconfiguredCount }"
         :title="data.summary.unconfiguredCount ? $t('pages.schools.id.extra.healthHint') : ''"
         @click="data.summary.unconfiguredCount && navigateTo(`/health?schoolId=${id}`)"
       >
@@ -58,7 +65,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-num" :class="data.summary.onlineDeviceCount ? 'text-emerald-500' : ''">
-          {{ data.summary.onlineDeviceCount }}<span class="text-sm text-gray-400">/{{ data.summary.deviceCount }}</span>
+          {{ data.summary.onlineDeviceCount }}<span class="stat-sub">/{{ data.summary.deviceCount }}</span>
         </div>
         <div class="stat-label">{{ $t('pages.schools.id.extra.onlineDevices') }}</div>
       </div>
@@ -68,9 +75,9 @@
       </div>
     </div>
 
-    <el-tabs v-model="tab" class="max-w-5xl">
+    <el-tabs v-model="tab" class="sh-tabs">
       <!-- ── 班级 ── -->
-      <el-tab-pane :label="$t('dashboard.cards.classes')" name="classes">
+      <el-tab-pane :label="tabLabel($t('dashboard.cards.classes'), data?.classes?.length)" name="classes">
         <div class="flex items-center justify-between mb-3">
           <span class="text-sm text-gray-500">{{ $t('pages.schools.id.extra.classListHint') }}</span>
           <el-button v-if="data?.canManage" size="small" type="primary" plain @click="openLinkClasses">
@@ -110,7 +117,7 @@
       </el-tab-pane>
 
       <!-- ── 资源 ── -->
-      <el-tab-pane :label="$t('pages.schools.id.resources')" name="resources">
+      <el-tab-pane :label="tabLabel($t('pages.schools.id.resources'), data?.resources?.length)" name="resources">
         <div class="text-sm text-gray-500 mb-3">
           {{ $t('pages.schools.id.extra.resourceTabHint') }}
         </div>
@@ -143,7 +150,7 @@
       </el-tab-pane>
 
       <!-- ── 设备 ── -->
-      <el-tab-pane :label="$t('dashboard.cards.devices')" name="devices">
+      <el-tab-pane :label="tabLabel($t('dashboard.cards.devices'), data?.devices?.length)" name="devices">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <span class="text-sm text-gray-500">
             {{ $t('pages.schools.id.extra.deviceTabHint') }}
@@ -194,7 +201,7 @@
       </el-tab-pane>
 
       <!-- ── 成员 ── -->
-      <el-tab-pane :label="$t('pages.schools.index.member')" name="members">
+      <el-tab-pane :label="tabLabel($t('pages.schools.index.member'), data?.members?.length)" name="members">
         <div class="text-sm text-gray-500 mb-3">
           {{ $t('pages.schools.id.extra.membersHintBefore') }}<b>{{ $t('pages.schools.id.extra.membersHintBold') }}</b>{{ $t('pages.schools.id.extra.membersHintAfter') }}
         </div>
@@ -426,7 +433,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, ArrowDown } from "@element-plus/icons-vue";
+import { ArrowLeft, ArrowDown, OfficeBuilding } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
 definePageMeta({ protected: true, title: "pageTitle.schoolDetail" });
@@ -946,6 +953,9 @@ async function doPluginDeliver() {
   }
 }
 
+// （2026-12-06 00:52）页签标题带条数
+const tabLabel = (text: string, n?: number) => (n ? `${text} (${n})` : text);
+
 onMounted(async () => {
   await load();
   await loadInvites();
@@ -953,22 +963,87 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* （2026-12-06 00:52）标题区与统计条 */
+.sh-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.sh-back {
+  flex-shrink: 0;
+}
+.sh-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sh-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--el-fill-color-light);
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+.sh-sub {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
+}
+.sh-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sh-stats {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
 .stat-card {
-  min-width: 100px;
-  padding: 10px 16px;
+  flex: 1 1 150px;
+  min-width: 140px;
+  padding: 12px 14px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--el-fill-color-blank);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.stat-card.is-link {
+  cursor: pointer;
+}
+.stat-card.is-link:hover {
+  border-color: var(--el-color-warning);
+  transform: translateY(-1px);
 }
 .stat-num {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stat-num .stat-sub {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
 }
 .stat-label {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin-top: 2px;
+}
+.sh-tabs :deep(.el-tabs__header) {
+  margin-bottom: 12px;
 }
 .invite-box {
   padding: 12px 14px;

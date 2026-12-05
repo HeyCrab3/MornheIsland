@@ -15,8 +15,11 @@
     <el-table :data="list" v-loading="loading" class="sa-table">
       <el-table-column :label="$t('pages.subaccounts.identity')" min-width="200">
         <template #default="{ row }">
+          <!-- （2026-12-06 01:34）名字可点进详情页 -->
           <div class="flex flex-col">
-            <span class="font-medium">{{ row.name }}</span>
+            <NuxtLink :to="`/subaccounts/${row._id}`" class="font-medium text-blue-500 hover:underline">
+              {{ row.name }}
+            </NuxtLink>
             <span class="text-xs text-gray-400 font-mono">{{ row.login }}</span>
           </div>
         </template>
