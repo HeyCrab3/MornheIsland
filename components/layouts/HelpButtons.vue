@@ -1,7 +1,10 @@
 <template>
-  <Transition name="slide-up">
-    <template v-if="showExtra">
-      <div class="fixed bottom-20 right-10">
+  <!-- （2026-12-05 22:05）整块挂到 body：新版布局的内容区带 backdrop-filter，会生成
+       包含块与层叠上下文，留在原地时右下角按钮会被卡片盖住 / 被裁掉（用户反馈
+       「右下角三个点没了」）。定位改由 .help-fab / .help-list-pop 自己负责。 -->
+  <Teleport to="body">
+    <Transition name="slide-up">
+      <div v-if="showExtra" class="help-list-pop">
         <div class="help-list">
           <el-button
             round
@@ -76,11 +79,13 @@
           </el-button>
         </div>
       </div>
-    </template>
-  </Transition>
-  <el-button circle size="large" type="primary" @click="showExtra = !showExtra">
-    <el-icon><Transition name="fade"><More v-if="!showExtra" /><Close v-else /></Transition></el-icon>
-  </el-button>
+    </Transition>
+    <div class="help-fab">
+      <el-button circle size="large" type="primary" @click="showExtra = !showExtra">
+        <el-icon><Transition name="fade"><More v-if="!showExtra" /><Close v-else /></Transition></el-icon>
+      </el-button>
+    </div>
+  </Teleport>
   <el-dialog :title="$t('components.layouts.helpbuttons.diagnosticInfo')" v-model="showDialog">
     <el-alert
       :title="$t('components.layouts.helpbuttons.diagnosticPrivacyHint')"
@@ -99,6 +104,20 @@
 </template>
 
 <style>
+/* （2026-12-05 22:05）Teleport 到 body 后自己定位：比内容区高一层，
+   但不挡住 el-dialog（2000+）与 el-tour（4000） */
+.help-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1800;
+}
+.help-list-pop {
+  position: fixed;
+  right: 24px;
+  bottom: 84px;
+  z-index: 1801;
+}
 .help-list {
   display: flex;
   flex-direction: column;

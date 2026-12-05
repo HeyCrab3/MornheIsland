@@ -54,10 +54,8 @@
       <LayoutsAppSidebar />
     </el-drawer>
 
-    <!-- 帮助按钮 -->
-    <div class="fixed bottom-6 right-6">
-      <ClientOnly><LayoutsHelpButtons /></ClientOnly>
-    </div>
+    <!-- 帮助按钮（组件内部 Teleport 到 body 并自己定位，见 HelpButtons.vue） -->
+    <ClientOnly><LayoutsHelpButtons /></ClientOnly>
 
     <UiPrefsDialog v-model="showPrefs" />
 
