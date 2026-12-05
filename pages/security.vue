@@ -38,7 +38,7 @@
 
     <div class="grid gap-4 lg:grid-cols-2 max-w-5xl">
       <!-- 二步验证 -->
-      <el-card>
+      <el-card data-tour="sec-mfa">
         <template #header>
           <div class="flex items-center justify-between">
             <span class="font-medium">{{ $t('pages.security.twoFactorAuth') }}</span>
@@ -106,7 +106,7 @@
       </el-card>
 
       <!-- 通行密钥 -->
-      <el-card class="lg:col-span-2">
+      <el-card class="lg:col-span-2" data-tour="sec-passkey">
         <template #header>
           <div class="flex items-center justify-between">
             <span class="font-medium">{{ $t('pages.security.extra.passkeyTitle') }}</span>
@@ -158,7 +158,7 @@
     </div>
 
     <!-- 记录 -->
-    <el-card class="max-w-5xl mt-4" v-loading="logsLoading">
+    <el-card class="max-w-5xl mt-4" v-loading="logsLoading" data-tour="sec-logs">
       <template #header>
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="font-medium">{{ $t('pages.security.extra.securityLogs') }}</span>
