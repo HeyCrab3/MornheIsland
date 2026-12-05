@@ -12,16 +12,128 @@
         </div>
         <h1 class="text-2xl font-semibold">{{ $t('pages.quickcreate.quickCreateResource') }}</h1>
       </div>
-      <p class="text-sm text-gray-500 mb-6">{{ $t('pages.quickcreate.extra.subtitle') }}</p>
+      <p class="text-sm text-gray-500 mb-4">{{ $t('pages.quickcreate.extra.subtitle') }}</p>
 
-      <el-steps :active="step" finish-status="success" align-center simple class="mb-7">
-        <el-step :title="$t('pages.quickcreate.uploadImage')" />
-        <el-step :title="$t('pages.quickcreate.confirmResult')" />
-        <el-step :title="$t('pages.quickcreate.saveResource')" />
-      </el-steps>
+      <!-- 两种入口：AI 对话（多轮、可带附件）与传统「上传图片识别」 -->
+      <el-radio-group v-model="mode" class="mb-5" data-tour="qc-mode">
+        <el-radio-button value="chat">
+          <el-icon class="mr-1"><ChatDotRound /></el-icon>{{ $t('pages.quickcreate.extra.modeChat') }}
+        </el-radio-button>
+        <el-radio-button value="image">{{ $t('pages.quickcreate.extra.modeImage') }}</el-radio-button>
+      </el-radio-group>
+
+      <!-- ==================== AI 对话 ==================== -->
+      <div v-if="mode === 'chat'" class="chat-wrap">
+        <div ref="chatScroll" class="chat-scroll" data-tour="qc-chat">
+          <div v-for="(m, i) in chatMessages" :key="i" class="chat-row" :class="m.role">
+            <div class="chat-avatar">{{ m.role === 'user' ? '我' : 'AI' }}</div>
+            <div class="chat-body">
+              <div v-if="m.attachments?.length" class="chat-chips">
+                <el-tag v-for="a in m.attachments" :key="a" size="small" type="info">{{ a }}</el-tag>
+              </div>
+              <div v-if="m.display" class="chat-bubble">{{ m.display }}</div>
+              <div v-if="m.created?.length" class="chat-created">
+                <div class="chat-created-head">{{ $t('pages.quickcreate.extra.chatCreated') }}</div>
+                <div v-for="c in m.created" :key="c.type + c.id" class="chat-created-row">
+                  <el-tag size="small" :type="c.type === 'class' ? 'warning' : 'success'" effect="plain">
+                    {{ createdLabel(c.type) }}
+                  </el-tag>
+                  <span class="chat-created-name">{{ c.name }}</span>
+                  <span v-if="c.extra" class="chat-created-extra">{{ c.extra }}</span>
+                  <el-button link type="primary" size="small" @click="openCreated(c)">
+                    {{ $t('pages.quickcreate.extra.chatOpen') }}
+                  </el-button>
+                </div>
+              </div>
+              <div v-if="m.updated?.length" class="chat-created">
+                <div class="chat-created-head">{{ $t('pages.quickcreate.extra.chatUpdated') }}</div>
+                <div v-for="c in m.updated" :key="'u' + c.type + c.id" class="chat-created-row">
+                  <el-tag size="small" :type="c.type === 'class' ? 'warning' : 'info'" effect="plain">
+                    {{ createdLabel(c.type) }}
+                  </el-tag>
+                  <span class="chat-created-name">{{ c.name }}</span>
+                  <span v-if="c.extra" class="chat-created-extra">{{ c.extra }}</span>
+                  <el-button link type="primary" size="small" @click="openCreated(c)">
+                    {{ $t('pages.quickcreate.extra.chatOpen') }}
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="chatSending" class="chat-row assistant">
+            <div class="chat-avatar">AI</div>
+            <div class="chat-body">
+              <div class="chat-bubble chat-thinking">
+                <el-icon class="is-loading"><Loading /></el-icon>
+                {{ $t('pages.quickcreate.extra.chatThinking') }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-compose">
+          <div v-if="pendingAttachments.length" class="chat-chips mb-2">
+            <el-tag
+              v-for="(a, i) in pendingAttachments"
+              :key="i"
+              size="small"
+              closable
+              @close="pendingAttachments.splice(i, 1)"
+            >
+              {{ a.name }}
+            </el-tag>
+          </div>
+          <el-input
+            v-model="chatInput"
+            type="textarea"
+            :rows="2"
+            resize="none"
+            :placeholder="$t('pages.quickcreate.extra.chatPlaceholder')"
+            @keydown.enter.exact.prevent="sendChat"
+          />
+          <div class="chat-actions">
+            <div class="chat-actions-left">
+              <el-button text :loading="uploading" @click="pickAttachment">
+                <el-icon class="mr-1"><Paperclip /></el-icon>{{ $t('pages.quickcreate.extra.chatAttach') }}
+              </el-button>
+              <span class="chat-hint">{{ $t('pages.quickcreate.extra.chatAttachHint') }}</span>
+            </div>
+            <div class="chat-actions-right">
+              <el-button text :disabled="chatSending || !chatMessages.length" @click="resetChat">
+                {{ $t('pages.quickcreate.extra.chatNewSession') }}
+              </el-button>
+              <el-button
+                type="primary"
+                class="ai-btn"
+                :loading="chatSending"
+                :disabled="!chatInput.trim() && !pendingAttachments.length"
+                @click="sendChat"
+              >
+                <el-icon class="mr-1"><Promotion /></el-icon>{{ $t('pages.quickcreate.extra.chatSend') }}
+              </el-button>
+            </div>
+          </div>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/*,.txt,.csv,.tsv,.md,.json,.yml,.yaml"
+            hidden
+            @change="onAttachmentChange"
+          />
+        </div>
+      </div>
+
+      <template v-if="mode === 'image'">
+        <el-steps :active="step" finish-status="success" align-center simple class="mb-7">
+          <el-step :title="$t('pages.quickcreate.uploadImage')" />
+          <el-step :title="$t('pages.quickcreate.confirmResult')" />
+          <el-step :title="$t('pages.quickcreate.saveResource')" />
+        </el-steps>
+      </template>
+
 
       <!-- ==================== Step 0: 上传 ==================== -->
-      <div v-if="step === 0" class="max-w-lg mx-auto">
+      <div v-if="mode === 'image' && step === 0" class="max-w-lg mx-auto">
         <div class="text-sm font-medium mb-2">{{ $t('pages.quickcreate.extra.createType') }}</div>
         <el-radio-group v-model="resourceType" class="mb-4">
           <el-radio-button value="timelayout">{{ $t('pages.quickcreate.extra.scheduleType') }}</el-radio-button>
@@ -62,7 +174,7 @@
       </div>
 
       <!-- ==================== Step 1: 确认结果 ==================== -->
-      <div v-if="step === 1" v-loading="analyzing">
+      <div v-if="mode === 'image' && step === 1" v-loading="analyzing">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <!-- 左：原图 + OCR 标注 -->
           <div>
@@ -145,7 +257,7 @@
       </div>
 
       <!-- ==================== Step 2: 保存 ==================== -->
-      <div v-if="step === 2" class="max-w-md mx-auto">
+      <div v-if="mode === 'image' && step === 2" class="max-w-md mx-auto">
         <el-form label-position="top">
           <el-form-item :label="$t('pages.quickcreate.resourceName')" required>
             <el-input v-model="saveName" :placeholder="$t('pages.quickcreate.resourceNameExample')" />
@@ -167,12 +279,212 @@
 </template>
 
 <script setup lang="ts">
-import { UploadFilled, MagicStick } from "@element-plus/icons-vue";
+import {
+  UploadFilled,
+  MagicStick,
+  ChatDotRound,
+  Paperclip,
+  Promotion,
+  Loading,
+} from "@element-plus/icons-vue";
 import AIBackground from '@/assets/images/ai_background.jpeg'
 
 const { t } = useI18n();
 definePageMeta({ protected: true, title: "pageTitle.quickCreate" });
 
+type ChatMode = "chat" | "image";
+const mode = ref<ChatMode>("chat");
+
+// ---------------------------------------------------------------------------
+// AI 对话
+// ---------------------------------------------------------------------------
+interface CreatedItem {
+  type: string;
+  id: string;
+  name: string;
+  extra?: string;
+}
+interface ChatMessage {
+  role: "user" | "assistant";
+  /** 真正发给模型的内容（含附件正文） */
+  content: string;
+  /** 气泡里显示的文字（不含附件正文） */
+  display: string;
+  attachments?: string[];
+  created?: CreatedItem[];
+  updated?: CreatedItem[];
+}
+
+const chatMessages = ref<ChatMessage[]>([]);
+
+/** （2026-12-05 21:40）新手导览期间塞两轮示例对话：空白聊天区没法讲「这里会发生什么」 */
+const demoActive = computed(() => isDemoTour("quickcreate"));
+watch(demoActive, (on) => {
+  if (on) {
+    if (!chatMessages.value.length) {
+      chatMessages.value = [
+        {
+          role: "user",
+          content: "帮我建一个上午 4 节课、下午 3 节课，每节 40 分钟、课间 10 分钟的作息",
+          display: "帮我建一个上午 4 节课、下午 3 节课，每节 40 分钟、课间 10 分钟的作息",
+        },
+        {
+          role: "assistant",
+          content:
+            "建好了「示例作息」：上午 08:00–11:50 四节，下午 14:00–16:30 三节，中间都留了 10 分钟课间。需要我接着按这份作息排一张高一3班课表吗？",
+          display:
+            "建好了「示例作息」：上午 08:00–11:50 四节，下午 14:00–16:30 三节，中间都留了 10 分钟课间。需要我接着按这份作息排一张高一3班课表吗？",
+          created: [
+            { type: "timelayout", id: "demo-tl", name: "示例作息", extra: "7 节 + 6 课间" },
+          ],
+        },
+      ];
+    }
+  } else if (chatMessages.value.every((m) => m.role !== "user" || m.content.includes("示例"))) {
+    // 只清掉导览塞进去的那两条，用户自己聊过的保留
+    if (chatMessages.value.length === 2 && chatMessages.value[1]?.created?.[0]?.id === "demo-tl") {
+      chatMessages.value = [];
+    }
+  }
+});
+const chatInput = ref("");
+const chatSending = ref(false);
+const uploading = ref(false);
+const pendingAttachments = ref<{ name: string; kind: string; text: string }[]>([]);
+const chatScroll = ref<HTMLElement | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
+
+const RESOURCE_ROUTE: Record<string, string> = {
+  classplan: "/classplan",
+  timelayout: "/timelayout",
+  subjects: "/subjects",
+  policy: "/policy",
+  layout: "/layout",
+  class: "/classes",
+};
+
+function createdLabel(type: string) {
+  const key = `pages.quickcreate.extra.created_${type}`;
+  // 未知类型退回原始 type，避免界面出现裸 key
+  return t(key) === key ? type : t(key);
+}
+
+function openCreated(item: CreatedItem) {
+  const base = RESOURCE_ROUTE[item.type];
+  if (base) navigateTo(`${base}/${item.id}`);
+}
+
+function scrollChatToEnd() {
+  nextTick(() => {
+    const el = chatScroll.value;
+    if (el) el.scrollTop = el.scrollHeight;
+  });
+}
+
+function resetChat() {
+  chatMessages.value = [];
+  pendingAttachments.value = [];
+  chatInput.value = "";
+}
+
+function pickAttachment() {
+  fileInput.value?.click();
+}
+
+async function onAttachmentChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 12 * 1024 * 1024) {
+    ElMessage.warning(t("pages.quickcreate.extra.chatTooBig"));
+    return;
+  }
+  uploading.value = true;
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("read failed"));
+      reader.readAsDataURL(file);
+    });
+    const res: any = await $fetch("/api/v1/console/ai/upload", {
+      method: "POST",
+      headers: auth(),
+      body: { name: file.name, dataUrl },
+    });
+    const text = String(res?.data?.text || "");
+    if (!text.trim()) {
+      ElMessage.warning(t("pages.quickcreate.extra.chatEmptyAttachment"));
+      return;
+    }
+    pendingAttachments.value.push({
+      name: file.name,
+      kind: String(res?.data?.kind || "text"),
+      text,
+    });
+    scrollChatToEnd();
+  } catch (e: any) {
+    ElMessage.error(e?.response?._data?.msg || t("pages.quickcreate.extra.chatUploadFailed"));
+  } finally {
+    uploading.value = false;
+  }
+}
+
+async function sendChat() {
+  if (chatSending.value) return;
+  const text = chatInput.value.trim();
+  if (!text && !pendingAttachments.value.length) return;
+
+  const attachments = pendingAttachments.value.slice();
+  const content =
+    (text || t("pages.quickcreate.extra.chatAttachmentOnly")) +
+    (attachments.length
+      ? "\n\n" +
+        attachments.map((a) => `【附件：${a.name}】\n${a.text}`).join("\n\n")
+      : "");
+
+  chatMessages.value.push({
+    role: "user",
+    content,
+    display: text,
+    attachments: attachments.map((a) => a.name),
+  });
+  chatInput.value = "";
+  pendingAttachments.value = [];
+  chatSending.value = true;
+  scrollChatToEnd();
+
+  try {
+    const history = chatMessages.value.map((m) => ({ role: m.role, content: m.content }));
+    const res: any = await $fetch("/api/v1/console/ai/chat", {
+      method: "POST",
+      headers: auth(),
+      body: { messages: history },
+    });
+    const data: any = res?.data || {};
+    chatMessages.value.push({
+      role: "assistant",
+      content: String(data.reply || ""),
+      display: String(data.reply || ""),
+      created: Array.isArray(data.created) ? data.created : [],
+      updated: Array.isArray(data.updated) ? data.updated : [],
+    });
+  } catch (e: any) {
+    chatMessages.value.push({
+      role: "assistant",
+      content: "",
+      display: e?.response?._data?.msg || t("pages.quickcreate.extra.chatFailed"),
+    });
+  } finally {
+    chatSending.value = false;
+    scrollChatToEnd();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 上传图片识别（原有流程）
+// ---------------------------------------------------------------------------
 const step = ref(0);
 const resourceType = ref<"timelayout" | "classplan">("timelayout");
 const dragOver = ref(false);
@@ -347,5 +659,144 @@ function goBind() {
 }
 .ocr-box:hover {
   background: rgba(139, 92, 246, 0.28);
+}
+
+/*（2026-12-05 21:05）AI 对话模式 */
+.chat-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-scroll {
+  height: min(46vh, 420px);
+  overflow-y: auto;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.chat-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.chat-row.user {
+  flex-direction: row-reverse;
+}
+.chat-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #9ca3af;
+}
+.chat-row.user .chat-avatar {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+}
+.chat-body {
+  min-width: 0;
+  max-width: 78%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat-row.user .chat-body {
+  align-items: flex-end;
+}
+.chat-bubble {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+.dark .chat-bubble {
+  background: rgba(40, 40, 52, 0.85);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.chat-row.user .chat-bubble {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.25);
+}
+.chat-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6b7280;
+}
+.chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-created {
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.dark .chat-created {
+  background: rgba(40, 40, 52, 0.7);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.chat-created-head {
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 4px;
+}
+.chat-created-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.chat-created-name {
+  font-weight: 500;
+}
+.chat-created-extra {
+  font-size: 12px;
+  color: #9ca3af;
+}
+.chat-compose {
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding-top: 10px;
+}
+.dark .chat-compose {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.chat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+.chat-actions-left,
+.chat-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-hint {
+  font-size: 12px;
+  color: #9ca3af;
+}
+@media (max-width: 640px) {
+  .chat-hint {
+    display: none;
+  }
+  .chat-body {
+    max-width: 86%;
+  }
 }
 </style>
