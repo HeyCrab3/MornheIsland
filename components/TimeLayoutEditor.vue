@@ -31,6 +31,51 @@
       </el-select>
     </div>
 
+    <!-- （2026-12-12 18:15）多套作息：一个时间表资源里可以放多套，
+         课表里按「星期 + 单双周」各选一套，不选就默认用第一套。
+         以前这里只编辑第一套，用户在网页上没法加出第二套。 -->
+    <div v-if="!mobile" class="section-bar mb-4">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-sm font-medium">{{
+          $t('components.timelayouteditor.extra.sectionsLabel')
+        }}</span>
+        <div
+          v-for="s in sections"
+          :key="s.uuid"
+          class="section-tab"
+          :class="{ active: s.uuid === activeUuid }"
+          @click="openSection(s.uuid)"
+        >
+          <span class="truncate max-w-40">{{
+            s.name || $t('components.timelayouteditor.extra.untitledSection')
+          }}</span>
+          <span class="section-count">{{
+            s.uuid === activeUuid ? segs.length : s.layouts.length
+          }}</span>
+        </div>
+        <el-button v-if="!viewOnly" size="small" text type="primary" @click="addSection()">
+          <el-icon><Plus /></el-icon>{{ $t('components.timelayouteditor.extra.addSection') }}
+        </el-button>
+      </div>
+      <div v-if="activeSection && !viewOnly" class="flex items-center gap-2 mt-2 flex-wrap">
+        <el-input
+          v-model="activeSection.name"
+          size="small"
+          class="w-56"
+          :placeholder="$t('components.timelayouteditor.extra.sectionNamePlaceholder')"
+        />
+        <el-button size="small" @click="duplicateSection">{{
+          $t('components.timelayouteditor.extra.duplicateSection')
+        }}</el-button>
+        <el-button size="small" type="danger" plain @click="removeSection">{{
+          $t('components.timelayouteditor.extra.removeSection')
+        }}</el-button>
+        <span class="text-xs text-gray-400">{{
+          $t('components.timelayouteditor.extra.sectionHint')
+        }}</span>
+      </div>
+    </div>
+
     <el-alert type="warning" :closable="false" show-icon class="mb-4">
       <template #title>{{ $t('components.timelayouteditor.extra.aboutDividerBreak') }}</template>
       {{ $t('components.timelayouteditor.extra.dividerNoticeA') }}<b>{{ $t('components.timelayouteditor.extra.separatelyEdited') }}</b>{{ $t('components.timelayouteditor.extra.dividerNoticeB') }}
@@ -351,12 +396,33 @@ const subjectsList = ref<any[]>([]);
 const selectedSubjectsId = ref("");
 const subjectNames = ref<string[]>([]);
 
-/** 时间表文档里被编辑的那个时间轴的原始对象（保留 Name 之外的字段） */
-let layoutBase: any = null;
-/** 那个时间轴的 uuid key */
-let layoutUuid = "";
-/** data 里其它时间轴（原本就存在多个时不能丢） */
-let otherLayouts: Record<string, any> = {};
+/**
+ * （2026-12-12 18:10）多套作息支持。
+ *
+ * 一个时间表资源（ci_timelayouts）的 data 是 { [uuid]: { Name, Layouts } }，
+ * ClassIsland 原生就允许多套（每个 ClassPlan 用 TimeLayoutId 指向其中一套）。
+ * 以前这里只编辑第一套、其余原样保留，用户在网页上根本加不了第二套，
+ * 「周一到周四一套、周五一套、周六周日各一套」这种就配不出来。
+ *
+ * 现在 sections 持有全部套，segs 始终是「当前这一套」的工作副本；
+ * 切换 / 保存前先 commitActive() 把工作副本写回 sections。
+ */
+interface SectionEntry {
+  /** 段 uuid，也是 ClassPlan.TimeLayoutId 指向的 key */
+  uuid: string;
+  name: string;
+  subjectsId: string;
+  /** 原始对象（Layouts 之外的字段，保存时作为基底保留） */
+  base: any;
+  /** 该段的 Layouts（裸对象数组） */
+  layouts: any[];
+}
+
+const sections = ref<SectionEntry[]>([]);
+const activeUuid = ref("");
+const activeSection = computed(
+  () => sections.value.find((s) => s.uuid === activeUuid.value) || null,
+);
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem("token")}` };
@@ -404,50 +470,125 @@ function onSubjectsChange() {
   subjectNames.value = names;
 }
 
-function loadPeriods() {
+/** 一个 Layouts 元素 → 行编辑器的 Seg（加载与切换共用） */
+function segFromLayout(l: any, i: number): Seg {
+  const actText = l?.ActionSet ? JSON.stringify(l.ActionSet, null, 0) : "";
+  return {
+    _id: `s${i}`,
+    TimeType: clampTimeType(l?.TimeType),
+    name: String(l?.TimePointName || l?.BreakName || ""),
+    start: normTime(l?.StartTime || l?.Start),
+    end: normTime(l?.EndTime || l?.End),
+    defaultSubject: String(l?.defaultSubject || ""),
+    hideDefault: !!l?.IsHideDefault,
+    raw: { ...l },
+    actionsCleared: false,
+    actionsText: actText,
+    actionsTextOrigin: actText,
+    // 深拷贝一份，避免直接改到 raw（raw 是原样回写的基底）
+    attached: JSON.parse(JSON.stringify(l?.AttachedObjects || {})),
+  };
+}
+
+function loadSections() {
   const raw = props.modelValue || {};
   const entries = Object.entries(raw) as [string, any][];
-  layoutBase = null;
-  otherLayouts = {};
-  segs.value = [];
-
-  if (entries.length > 0) {
-    const [uuid, layout] = entries[0];
-    layoutUuid = uuid;
-    layoutBase = { ...layout };
-    selectedSubjectsId.value = layout?.subjectsId || "";
-    for (const [k, v] of entries.slice(1)) otherLayouts[k] = v;
-
-    const layouts: any[] = Array.isArray(layout?.Layouts)
+  sections.value = entries.map(([uuid, layout]) => ({
+    uuid,
+    name: String(layout?.Name || ""),
+    subjectsId: String(layout?.subjectsId || ""),
+    base: { ...(layout || {}) },
+    layouts: Array.isArray(layout?.Layouts)
       ? layout.Layouts
       : Array.isArray(layout?.TimePoints)
         ? layout.TimePoints
-        : [];
-
-    segs.value = layouts.map((l: any, i: number) => {
-      const actText = l?.ActionSet ? JSON.stringify(l.ActionSet, null, 0) : "";
-      return {
-        _id: `s${i}`,
-        TimeType: clampTimeType(l?.TimeType),
-        name: String(l?.TimePointName || l?.BreakName || ""),
-        start: normTime(l?.StartTime || l?.Start),
-        end: normTime(l?.EndTime || l?.End),
-        defaultSubject: String(l?.defaultSubject || ""),
-        hideDefault: !!l?.IsHideDefault,
-        raw: { ...l },
-        actionsCleared: false,
-        actionsText: actText,
-        actionsTextOrigin: actText,
-        // 深拷贝一份，避免直接改到 raw（raw 是原样回写的基底）
-        attached: JSON.parse(JSON.stringify(l?.AttachedObjects || {})),
-      };
-    });
+        : [],
+  }));
+  activeUuid.value = "";
+  segs.value = [];
+  if (!sections.value.length) {
+    // 新建的时间表还没有任何一套：给一个空的，别让页面空着
+    addSection(true);
+    return;
   }
+  openSection(sections.value[0].uuid, false);
+}
 
+/** 切到某一套作息；切走前先把当前编辑写回去 */
+function openSection(uuid: string, commit = true) {
+  if (commit && activeUuid.value && activeUuid.value !== uuid) commitActive();
+  activeUuid.value = uuid;
+  const sec = activeSection.value;
+  if (!sec) {
+    segs.value = [];
+    return;
+  }
+  selectedSubjectsId.value = sec.subjectsId || "";
+  segs.value = sec.layouts.map((l, i) => segFromLayout(l, i));
   if (selectedSubjectsId.value) onSubjectsChange();
 }
 
-watch(() => props.modelValue, loadPeriods, { immediate: true });
+/** 把当前工作副本写回 sections（动作 JSON 解析不了就保留原样，不丢数据） */
+function commitActive() {
+  const sec = activeSection.value;
+  if (!sec) return;
+  sec.layouts = segs.value.map((s) => buildOneLayout(s, null));
+  sec.subjectsId = selectedSubjectsId.value;
+}
+
+function addSection(silent = false) {
+  commitActive();
+  const sec: SectionEntry = {
+    uuid: generateUUID(),
+    name: t("components.timelayouteditor.extra.sectionDefaultName", {
+      n: sections.value.length + 1,
+    }),
+    subjectsId: selectedSubjectsId.value,
+    base: {},
+    layouts: [],
+  };
+  sections.value.push(sec);
+  openSection(sec.uuid, false);
+  if (!silent) ElMessage.success(t("components.timelayouteditor.extra.sectionAdded"));
+}
+
+function duplicateSection() {
+  const sec = activeSection.value;
+  if (!sec) return;
+  commitActive();
+  const copy: SectionEntry = {
+    uuid: generateUUID(),
+    name: `${sec.name || t("components.timelayouteditor.extra.untitledSection")} ${t("components.timelayouteditor.extra.duplicateSuffix")}`,
+    subjectsId: sec.subjectsId,
+    base: { ...(sec.base || {}) },
+    layouts: JSON.parse(JSON.stringify(sec.layouts || [])),
+  };
+  sections.value.push(copy);
+  openSection(copy.uuid, false);
+}
+
+async function removeSection() {
+  const sec = activeSection.value;
+  if (!sec) return;
+  if (sections.value.length <= 1) {
+    return ElMessage.warning(t("components.timelayouteditor.extra.removeLastSection"));
+  }
+  try {
+    await ElMessageBox.confirm(
+      t("components.timelayouteditor.extra.removeSectionConfirm", {
+        name: sec.name || t("components.timelayouteditor.extra.untitledSection"),
+      }),
+      t("components.timelayouteditor.extra.removeSection"),
+      { type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  sections.value = sections.value.filter((s) => s.uuid !== sec.uuid);
+  openSection(sections.value[0].uuid, false);
+}
+
+watch(() => props.modelValue, loadSections, { immediate: true });
 
 function addSeg(type: 0 | 1 | 2 | 3) {
   segs.value.push({
@@ -654,9 +795,55 @@ function onDragEnd() {
   dragIndex.value = -1;
 }
 
-function doSave() {
-  const uuid = layoutUuid || generateUUID();
+/**
+ * 一行编辑器状态 → 一个 ClassIsland 的 TimeLayoutItem。
+ * parsedActions 为 null 表示"不碰动作"（切换作息时走这条路，避免一处语法错就切不过去）。
+ */
+function buildOneLayout(s: Seg, parsedActions: Map<string, any> | null): any {
+  const out: any = { ...(s.raw || {}) };
+  out.StartSecond = out.StartSecond ?? "";
+  out.EndSecond = out.EndSecond ?? "";
+  out.StartTime = s.start || "";
+  out.EndTime = s.end || "";
+  out.TimeType = s.TimeType;
+  out.IsHideDefault = !!s.hideDefault;
+  out.DefaultClassId = out.DefaultClassId || "00000000-0000-0000-0000-000000000000";
+  // 附加设置：以工作副本为准（未触碰的项原样保留）
+  out.AttachedObjects = { ...(s.attached || {}) };
+  out.IsActive = out.IsActive ?? false;
 
+  // 动作：默认原样保留；只有"显式关闭"或"用户真改过文本"才动它
+  if (s.actionsCleared) {
+    out.ActionSet = null;
+  } else if (parsedActions && parsedActions.has(s._id)) {
+    out.ActionSet = parsedActions.get(s._id);
+  } else if (out.ActionSet === undefined) {
+    out.ActionSet = null;
+  }
+
+  // 分割线(2) / 行动(3) 是零长度时间点：EndTime 恒等于 StartTime
+  if (s.TimeType === 2 || s.TimeType === 3) {
+    out.EndTime = out.StartTime;
+    out.TimePointName = "";
+    out.BreakName = "";
+    delete out.defaultSubject;
+  } else if (s.TimeType === 1) {
+    out.BreakName = s.name || "";
+    out.TimePointName = "";
+    if (s.defaultSubject) out.defaultSubject = s.defaultSubject;
+  } else {
+    // 关键修复：以前只写自定义的 _name，不写 TimePointName，
+    // 导致每保存一次，客户端里这个课时的名字就没了。
+    out.TimePointName = s.name || "";
+    out.BreakName = "";
+    if (s.defaultSubject) out.defaultSubject = s.defaultSubject;
+    else delete out.defaultSubject;
+  }
+  delete out._name;
+  return out;
+}
+
+function doSave() {
   // 先把动作 JSON 全部校验一遍，任何一段有语法错误就整体不保存
   const parsedActions = new Map<string, any>();
   for (const s of segs.value) {
@@ -672,61 +859,25 @@ function doSave() {
     }
   }
 
-  // 以原始条目为基底，只覆盖我们编辑的字段 —— 不重建对象
-  const layouts = segs.value.map((s) => {
-    const out: any = { ...(s.raw || {}) };
-    out.StartSecond = out.StartSecond ?? "";
-    out.EndSecond = out.EndSecond ?? "";
-    out.StartTime = s.start || "";
-    out.EndTime = s.end || "";
-    out.TimeType = s.TimeType;
-    out.IsHideDefault = !!s.hideDefault;
-    out.DefaultClassId = out.DefaultClassId || "00000000-0000-0000-0000-000000000000";
-    // 附加设置：以工作副本为准（未触碰的项原样保留）
-    out.AttachedObjects = { ...(s.attached || {}) };
-    out.IsActive = out.IsActive ?? false;
+  // 当前这套：用刚校验过的动作，写回 sections
+  const sec = activeSection.value;
+  if (sec) {
+    sec.layouts = segs.value.map((s) => buildOneLayout(s, parsedActions));
+    sec.subjectsId = selectedSubjectsId.value;
+  }
 
-    // 动作：默认原样保留；只有"显式关闭"或"用户真改过文本"才动它
-    if (s.actionsCleared) {
-      out.ActionSet = null;
-    } else if (parsedActions.has(s._id)) {
-      out.ActionSet = parsedActions.get(s._id);
-    } else if (out.ActionSet === undefined) {
-      out.ActionSet = null;
-    }
-
-    // 分割线(2) / 行动(3) 是零长度时间点：EndTime 恒等于 StartTime
-    if (s.TimeType === 2 || s.TimeType === 3) {
-      out.EndTime = out.StartTime;
-      out.TimePointName = "";
-      out.BreakName = "";
-      delete out.defaultSubject;
-      // 行动要执行的动作组就在 ActionSet 里，上面已经处理过
-    } else if (s.TimeType === 1) {
-      out.BreakName = s.name || "";
-      out.TimePointName = "";
-      if (s.defaultSubject) out.defaultSubject = s.defaultSubject;
-    } else {
-      // 关键修复：以前只写自定义的 _name，不写 TimePointName，
-      // 导致每保存一次，客户端里这个课时的名字就没了。
-      out.TimePointName = s.name || "";
-      out.BreakName = "";
-      if (s.defaultSubject) out.defaultSubject = s.defaultSubject;
-      else delete out.defaultSubject;
-    }
-    delete out._name;
-    return out;
-  });
-
-  const layoutObj: any = { ...(layoutBase || {}) };
-  layoutObj.Name = layoutBase?.Name || props.name || t('components.home.quickstartupguide.timeLayout');
-  layoutObj.Layouts = layouts;
-  if (selectedSubjectsId.value) layoutObj.subjectsId = selectedSubjectsId.value;
-  else delete layoutObj.subjectsId;
-  delete layoutObj.TimePoints; // 旧格式字段，写了 Layouts 之后就不该再留
-
-  // 原本就存在多个时间轴的，一起带上，不丢
-  const data: any = { ...otherLayouts, [uuid]: layoutObj };
+  // 每一套都产出一个 { Name, Layouts } —— 课表的 TimeLayoutId 指向哪个 key 就用哪套
+  const data: any = {};
+  for (const s of sections.value) {
+    const layoutObj: any = { ...(s.base || {}) };
+    layoutObj.Name =
+      s.name || s.base?.Name || props.name || t('components.home.quickstartupguide.timeLayout');
+    layoutObj.Layouts = s.layouts;
+    if (s.subjectsId) layoutObj.subjectsId = s.subjectsId;
+    else delete layoutObj.subjectsId;
+    delete layoutObj.TimePoints; // 旧格式字段，写了 Layouts 之后就不该再留
+    data[s.uuid] = layoutObj;
+  }
 
   emit("save", data);
 }
@@ -734,11 +885,45 @@ function doSave() {
 onMounted(() => {
   mobile.value = !!isMobile();
   fetchSubjectsList();
-  loadPeriods();
+  loadSections();
 });
 </script>
 
 <style scoped>
+/* （2026-12-12 18:15）多套作息的切换条 */
+.section-bar {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--el-fill-color-blank);
+}
+.section-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 5px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.section-tab:hover {
+  border-color: var(--mi-brand);
+}
+.section-tab.active {
+  background: var(--mi-brand-light);
+  border-color: var(--mi-brand);
+  color: var(--mi-brand-deep);
+  font-weight: 600;
+}
+.section-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  font-variant-numeric: tabular-nums;
+}
 .seg-row {
   display: flex;
   align-items: center;

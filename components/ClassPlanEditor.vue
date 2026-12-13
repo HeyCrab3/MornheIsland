@@ -69,7 +69,7 @@
       <b>{{ $t('components.classplaneditor.extra.ruleAfterSchool') }}</b>{{ $t('components.classplaneditor.extra.ruleC') }}
     </el-alert>
 
-    <template v-if="timePoints.length > 0 && subjectPool.length > 0">
+    <template v-if="sections.length > 0 && subjectPool.length > 0">
       <div v-if="!mobile" class="mb-3 flex items-center gap-2 flex-wrap">
         <span class="text-sm text-gray-500">{{ $t('components.classplaneditor.extra.classDaysLabel') }}</span>
         <el-checkbox-group
@@ -79,6 +79,38 @@
           :options="DAYS"
           @change="forceRender++"
         />
+      </div>
+
+      <!-- （2026-12-12 18:30）每天（含单双周）可以各用一套作息：
+           周一到周四常规、周五下午大课间不同、周六没早自习、周日只有晚自习，
+           都在这里给对应那天换一套即可；不改就跟随第一套。 -->
+      <div v-if="!mobile" class="sched-pick mb-3">
+        <div class="sched-pick-head">
+          <span class="sched-pick-title">{{ $t('components.classplaneditor.extra.dayScheduleLabel') }}</span>
+          <span class="sched-pick-tip">{{ $t('components.classplaneditor.extra.dayScheduleFollow') }}</span>
+        </div>
+        <div class="sched-pick-grid">
+          <label v-for="d in activeDays" :key="d" class="sched-pick-item">
+            <span class="sched-pick-day">{{ DAYS.find((x) => x.value === d)?.label }}</span>
+            <el-select
+              :model-value="sectionUuidOf(activeWeekDiv, d)"
+              size="small"
+              class="sched-pick-select"
+              :disabled="viewOnly"
+              @update:model-value="(v: any) => setDaySection(d, String(v || ''))"
+            >
+            <el-option
+              v-for="(s, si) in sections"
+              :key="s.uuid"
+              :label="s.name || $t('components.timelayouteditor.extra.sectionDefaultName', { n: si + 1 })"
+              :value="s.uuid"
+            />
+            </el-select>
+          </label>
+        </div>
+      </div>
+      <div v-if="usesMixedSections" class="mb-2 text-xs text-amber-500">
+        {{ $t('components.classplaneditor.extra.dayScheduleHint') }}
       </div>
 
       <div class="flex gap-4">
@@ -111,39 +143,40 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(tp, tpi) in timePoints" :key="tpi">
+              <tr v-for="tpi in rowCount" :key="tpi - 1">
                 <td class="border p-2 text-xs text-gray-500 bg-gray-50 dark:bg-gray-600 align-top">
-                  <div class="font-medium">{{ tp.TimePointName || $t('components.classplaneditor.extra.periodLabel', { index: tpi + 1 }) }}</div>
-                  <div class="text-gray-400">{{ tp.Start }}-{{ tp.End }}</div>
+                  <div class="font-medium">{{ rowTime(tpi - 1).name || $t('components.classplaneditor.extra.periodLabel', { index: tpi }) }}</div>
+                  <div class="text-gray-400">{{ rowTime(tpi - 1).start }}-{{ rowTime(tpi - 1).end }}</div>
                 </td>
                 <td
                   v-for="d in activeDays"
                   :key="d"
                   class="border p-1 align-top"
-                  :class="{ 'border-t-2 border-t-amber-400': isAfterSchoolStart(d, tpi) }"
+                  :class="{ 'border-t-2 border-t-amber-400': isAfterSchoolStart(d, tpi - 1) }"
                 >
-                  <div
+                  <div v-if="tpi - 1 < slotsOf(d).length"
                     class="cell"
                     :class="{
-                      filled: isEnabled(d, tpi),
-                      'has-sub': !!getCellSubject(d, tpi),
+                      filled: isEnabled(d, tpi - 1),
+                      'has-sub': !!getCellSubject(d, tpi - 1),
                       hover: pickedSubject && !viewOnly,
                     }"
-                    @click="setCell(d, tpi)"
+                    @click="setCell(d, tpi - 1)"
                   >
                     <span class="cell-subject">
-                      {{ getCellSubjectName(d, tpi) || (isEnabled(d, tpi) ? $t('components.classplaneditor.emptyClass') : "—") }}
+                      {{ getCellSubjectName(d, tpi - 1) || (isEnabled(d, tpi - 1) ? $t('components.classplaneditor.emptyClass') : "—") }}
                     </span>
                     <el-checkbox
-                      :model-value="isEnabled(d, tpi)"
+                      :model-value="isEnabled(d, tpi - 1)"
                       size="small"
                       :disabled="mobile || viewOnly"
                       class="cell-check"
                       @click.stop
-                      @change="(v: any) => setEnabled(d, tpi, !!v)"
+                      @change="(v: any) => setEnabled(d, tpi - 1, !!v)"
                     />
                   </div>
-                  <div v-if="isAfterSchoolStart(d, tpi)" class="text-[10px] text-amber-500 text-center">
+                  <div v-else class="text-center text-xs text-gray-300 py-1">/</div>
+                  <div v-if="isAfterSchoolStart(d, tpi - 1)" class="text-[10px] text-amber-500 text-center">
                     {{ $t('components.classplaneditor.extra.dismissal') }}
                   </div>
                 </td>
@@ -171,7 +204,7 @@
       </el-button>
     </template>
 
-    <el-empty v-else :description="!timePoints.length ? $t('components.classplaneditor.selectTimeLayoutFirst') : $t('components.classplaneditor.selectSubjectsFirst')" />
+    <el-empty v-else :description="!sections.length ? $t('components.classplaneditor.selectTimeLayoutFirst') : $t('components.classplaneditor.selectSubjectsFirst')" />
   </div>
 </template>
 
@@ -222,7 +255,16 @@ const timelayouts = ref<any[]>([]);
 const subjectsList = ref<any[]>([]);
 const selectedTimelayoutId = ref("");
 const selectedSubjectsId = ref("");
-const timePoints = ref<TimePoint[]>([]);
+/**
+ * （2026-12-12 18:30）一个时间表资源里可以有多套作息（data 是 { uuid: {Name, Layouts} }）。
+ * 每套的 slots 是「上课时段」（TimeType===0）—— 课表的 Classes[] 就是按这些槽位排的。
+ */
+const sections = ref<{ uuid: string; name: string; slots: TimePoint[] }[]>([]);
+/** daySection[周次][星期] = 那天用哪一套作息；空串表示跟随第一套 */
+const daySection = reactive<Record<0 | 1 | 2, Record<string, string>>>({ 0: {}, 1: {}, 2: {} });
+/** 加载时的作息选择，用来判断「只改了作息、没动课表」也算改动 */
+const origSection = reactive<Record<0 | 1 | 2, Record<string, string>>>({ 0: {}, 1: {}, 2: {} });
+const primaryUuid = computed(() => sections.value[0]?.uuid || "");
 const subjectPool = ref<SubEntry[]>([]);
 const pickedSubject = ref("");
 const mobile = ref(false);
@@ -235,6 +277,52 @@ const enabledFlag = reactive<Record<0 | 1 | 2, Record<string, boolean[]>>>({ 0: 
 const existingUuids = reactive<Record<0 | 1 | 2, Record<string, string>>>({ 0: {}, 1: {}, 2: {} });
 
 const otherWeeks = computed(() => WEEK_TABS.value.filter((t) => t.value !== activeWeekDiv.value));
+
+/** 某周次某天用的那套作息 */
+function sectionFor(div: 0 | 1 | 2, dayKey: string) {
+  const uuid = daySection[div]?.[dayKey] || primaryUuid.value;
+  return sections.value.find((s) => s.uuid === uuid) || sections.value[0] || null;
+}
+
+function sectionUuidOf(div: 0 | 1 | 2, dayKey: string): string {
+  const uuid = daySection[div]?.[dayKey] || "";
+  // 存的 uuid 可能指向已被删掉的那套作息（比如在时间表库里删过），退回第一套
+  if (uuid && sections.value.some((s) => s.uuid === uuid)) return uuid;
+  return primaryUuid.value;
+}
+
+/** 当前周次下某天的上课时段列表（行数按各天自己的作息算） */
+function slotsOf(dayKey: string): TimePoint[] {
+  return sectionFor(activeWeekDiv.value, dayKey)?.slots || [];
+}
+
+/** 表格行数 = 各天里最长的那套作息 */
+const rowCount = computed(() =>
+  activeDays.value.reduce((max, d) => Math.max(max, slotsOf(d).length), 0),
+);
+
+/** 行标题：优先取第一个有这一节的天的名字与时间 */
+function rowTime(tpi: number): { name: string; start: string; end: string } {
+  for (const d of activeDays.value) {
+    const s = slotsOf(d)[tpi];
+    if (s) return { name: s.TimePointName || "", start: s.Start, end: s.End };
+  }
+  return { name: "", start: "", end: "" };
+}
+
+function setDaySection(dayKey: string, uuid: string) {
+  if (!daySection[activeWeekDiv.value]) daySection[activeWeekDiv.value] = {};
+  daySection[activeWeekDiv.value][dayKey] = uuid;
+  forceRender.value++;
+}
+
+/** 当前周次里是否有天换了别的作息（换作息后节次对应关系会变，提醒核对） */
+const usesMixedSections = computed(() =>
+  activeDays.value.some((d) => {
+    const u = daySection[activeWeekDiv.value]?.[d] || "";
+    return !!u && u !== primaryUuid.value;
+  }),
+);
 
 function weekLabel(v: number): string {
   return WEEK_TABS.value.find((tab) => tab.value === v)?.label ?? "";
@@ -278,7 +366,13 @@ function loadModel() {
   activeDays.value = [];
   selectedTimelayoutId.value = "";
   selectedSubjectsId.value = "";
-  timePoints.value = [];
+  sections.value = [];
+  daySection[0] = {};
+  daySection[1] = {};
+  daySection[2] = {};
+  origSection[0] = {};
+  origSection[1] = {};
+  origSection[2] = {};
   subjectPool.value = [];
   pickedSubject.value = "";
   activeWeekDiv.value = 0;
@@ -296,6 +390,12 @@ function loadModel() {
       const wd = entry.TimeRule.WeekCountDiv as number;
       const div: 0 | 1 | 2 = wd === 1 || wd === 2 ? wd : 0;
       existingUuids[div][dayKey] = uuid;
+      // 这一天用哪套作息：ClassIsland 就存在 plan.TimeLayoutId 里
+      const tlid = String(entry.TimeLayoutId ?? "");
+      if (tlid) {
+        daySection[div][dayKey] = tlid;
+        origSection[div][dayKey] = tlid;
+      }
       if (!grids[div][dayKey]) grids[div][dayKey] = [];
       if (!enabledFlag[div][dayKey]) enabledFlag[div][dayKey] = [];
       entry.Classes.forEach((cls: any, i: number) => {
@@ -309,7 +409,7 @@ function loadModel() {
 
     if (props.modelValue.timelayoutId) {
       const tl = timelayouts.value.find((t: any) => t._id === props.modelValue.timelayoutId);
-      if (tl?.data) loadTimePoints(tl.data);
+      if (tl?.data) loadSections(tl.data);
     }
     if (props.modelValue.subjectsId) onSubjectsChange();
   }
@@ -318,25 +418,29 @@ function loadModel() {
 
 watch(() => props.modelValue, loadModel);
 
-function loadTimePoints(data: any) {
-  const entries = Object.entries(data);
-  if (entries.length > 0) {
-    const layout = entries[0][1] as any;
-    const layouts = layout.Layouts || layout.TimePoints || [];
-    timePoints.value = layouts
-      .filter((tp: any) => tp.TimeType === 0 || tp.TimeType === undefined)
+/** 把时间表资源的全部作息段解析成「名称 + 上课时段列表」 */
+function loadSections(data: any) {
+  sections.value = Object.entries(data || {}).map(([uuid, layout]: [string, any]) => ({
+    uuid,
+    name: String(layout?.Name || ""),
+    slots: ((layout?.Layouts || layout?.TimePoints || []) as any[])
+      .filter((tp: any) => tp?.TimeType === 0 || tp?.TimeType === undefined)
       .map((tp: any) => ({
         Start: tp.StartTime || tp.Start || "",
         End: tp.EndTime || tp.End || "",
         TimePointName: tp.TimePointName || "",
         defaultSubject: tp.defaultSubject || "",
-      }));
-  }
+      })),
+  }));
 }
 
 function onTimelayoutChange() {
   const tl = timelayouts.value.find((t: any) => t._id === selectedTimelayoutId.value);
-  if (tl?.data) loadTimePoints(tl.data);
+  // 换了时间表资源，旧的 section uuid 全部失效，回到「跟随第一套」
+  daySection[0] = {};
+  daySection[1] = {};
+  daySection[2] = {};
+  if (tl?.data) loadSections(tl.data);
   forceRender.value++;
 }
 
@@ -390,8 +494,9 @@ function setCell(dayKey: string, tpi: number) {
 /** 该周该天最后一个启用的课时下标（-1 表示一节都没启用） */
 function lastEnabled(dayKey: string): number {
   const flags = enabledFlag[activeWeekDiv.value]?.[dayKey] || [];
+  const n = slotsOf(dayKey).length;
   let last = -1;
-  for (let i = 0; i < timePoints.value.length; i++) if (flags[i]) last = i;
+  for (let i = 0; i < n; i++) if (flags[i]) last = i;
   return last;
 }
 
@@ -399,7 +504,7 @@ function lastEnabled(dayKey: string): number {
 function isAfterSchoolStart(dayKey: string, tpi: number): boolean {
   const last = lastEnabled(dayKey);
   if (last < 0) return tpi === 0 && !mobile.value;
-  return tpi === last + 1 && last + 1 < timePoints.value.length;
+  return tpi === last + 1 && last + 1 < slotsOf(dayKey).length;
 }
 
 function isDayTouched(div: 0 | 1 | 2, dayKey: string): boolean {
@@ -414,6 +519,9 @@ function copyWeekTo(dst: number) {
   for (const d of activeDays.value) {
     grids[target][d] = [...(grids[src]?.[d] || [])];
     enabledFlag[target][d] = [...(enabledFlag[src]?.[d] || [])];
+    // 作息选择也要一起复制，否则复制过去的天会用回第一套
+    if (!daySection[target]) daySection[target] = {};
+    daySection[target][d] = daySection[src]?.[d] || "";
   }
   existingUuids[target] = {};
   ElMessage.success(t('components.classplaneditor.extra.weekCopied', { from: weekLabel(src), to: weekLabel(target) }));
@@ -426,27 +534,33 @@ function doSave() {
   if (!activeDays.value.length) return ElMessage.warning(t('components.classplaneditor.selectAtLeastOneDay'));
 
   const classPlans: Record<string, any> = {};
-  const tl = timelayouts.value.find((t: any) => t._id === selectedTimelayoutId.value);
-  const tlUuid = tl?.data ? Object.keys(tl.data)[0] || "" : "";
-  if (!tlUuid) return ElMessage.warning(t('components.classplaneditor.noAvailableTimePoints'));
+  if (!sections.value.length) return ElMessage.warning(t('components.classplaneditor.noAvailableTimePoints'));
 
   for (const d of activeDays.value) {
     const dayInfo = DAYS.value.find((x) => x.value === d)!;
     for (const div of [0, 1, 2] as const) {
-      if (!isDayTouched(div, d)) continue;
+      // 只改了「这天用哪套作息」也必须落库，否则周六没早自习这类调整会丢
+      const sectionChanged =
+        (daySection[div]?.[d] || primaryUuid.value) !== (origSection[div]?.[d] || primaryUuid.value);
+      if (!isDayTouched(div, d) && !sectionChanged) continue;
 
       const uuid = existingUuids[div][d] || generateUUID();
       existingUuids[div][d] = uuid;
       const g = grids[div][d] || [];
       const flags = enabledFlag[div][d] || [];
+      // （2026-12-12 18:40）这一天用的是哪套作息，就按那套的上课时段数写 Classes，
+      // 并把 plan.TimeLayoutId 指到那一段 —— 客户端据此在同一天套不同作息。
+      const slots = slotsOf(d);
+      const sectionUuid = sectionUuidOf(div, d);
+      if (!sectionUuid) return ElMessage.warning(t('components.classplaneditor.noAvailableTimePoints'));
 
       // 最后一个启用课时之后一律按未启用写（放学语义）
       let lastOn = -1;
-      for (let i = 0; i < timePoints.value.length; i++) if (flags[i]) lastOn = i;
+      for (let i = 0; i < slots.length; i++) if (flags[i]) lastOn = i;
 
       const prev = props.modelValue?.classPlans?.[uuid] || props.modelValue?.[uuid] || {};
       const classes = [];
-      for (let i = 0; i < timePoints.value.length; i++) {
+      for (let i = 0; i < slots.length; i++) {
         const on = i <= lastOn && !!flags[i];
         // ⚠ 空课时必须写 Guid.Empty 字符串，不能写 null。
         // 客户端的 SubjectId 是非空 Guid，且转换器在遇到 null 时直接抛异常，
@@ -466,7 +580,7 @@ function doSave() {
       // 保留原有条目的其它字段（叠课信息等），别重建
       classPlans[uuid] = {
         ...prev,
-        TimeLayoutId: tlUuid,
+        TimeLayoutId: sectionUuid,
         // 保留 TimeRule 的其它字段（RestrictsEnableRange / RangeStart / RangeEnd …），
         // 只覆盖我们真正编辑的这几项。以前整体重建，ClassIsland 导入的
         // 生效范围设置会被一次保存抹掉。
@@ -564,5 +678,66 @@ onMounted(() => {
 .cell.hover:hover {
   border-color: var(--mi-brand);
   background: var(--mi-brand-light);
+}
+
+/* （2026-12-12 18:45）作息分配：每天一个下拉。
+   原先横排 7 个 w-32，窄屏会被挤成一条一条、星期标签竖排，所以改成网格。 */
+.sched-pick {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--el-fill-color-blank);
+}
+.sched-pick-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.sched-pick-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+.sched-pick-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.sched-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+@media (max-width: 1280px) {
+  .sched-pick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .sched-pick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sched-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sched-pick-day {
+  flex: 0 0 auto;
+  width: 34px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+.sched-pick-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sched-pick-select :deep(.el-select__wrapper) {
+  min-height: 28px;
 }
 </style>
