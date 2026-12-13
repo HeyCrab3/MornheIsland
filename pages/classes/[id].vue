@@ -332,7 +332,18 @@
           </el-alert>
         </el-card>
 
-        <Cw2CentralPanel :class-id="id" />
+        <!-- （2026-12-12 21:34）CW2 集控已独立成页，这里只留入口，避免两个地方各改一套 -->
+        <el-card shadow="never" class="cd-panel">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <div class="text-sm font-medium">Class Widgets 2</div>
+              <div class="text-xs text-gray-400 mt-1">{{ $t('pages.classes.id.extra.cw2MovedHint') }}</div>
+            </div>
+            <el-button size="small" type="primary" plain @click="openCw2">
+              {{ $t('pages.classes.id.extra.cw2Open') }}
+            </el-button>
+          </div>
+        </el-card>
       </el-tab-pane>
 
       <!-- ───────────── 学校 ───────────── -->
@@ -427,6 +438,11 @@ function copyClassId() {
 function openBoard() {
   if (!import.meta.client) return;
   window.open(`/board?id=${encodeURIComponent(id)}`, "_blank", "noopener");
+}
+
+/** （2026-12-12 21:36）CW2 集控在独立页面，带上当前班级 */
+function openCw2() {
+  navigateTo(`/cw2?classId=${encodeURIComponent(id)}`);
 }
 
 // 扫码发通知：具体逻辑在 NotifyQrDialog 里，这里只负责开关

@@ -12,6 +12,8 @@
           <el-radio-button value="all">{{ $t('pages.devices.extra.all') }}</el-radio-button>
           <el-radio-button value="grpc">{{ $t('dashboard.grpc') }}</el-radio-button>
           <el-radio-button value="static">{{ $t('dashboard.static') }}</el-radio-button>
+          <!-- （2026-12-12 21:12）Class Widgets 2 走 HTTP 轮询，指令与 CI 完全不同，单独一档 -->
+          <el-radio-button value="cw2">CW2</el-radio-button>
         </el-radio-group>
         <el-button :loading="loading" @click="fetchAll">
           <el-icon class="mr-1"><Refresh /></el-icon>{{ $t('pages.devices.extra.refresh') }}
@@ -39,7 +41,15 @@
           <div class="text-2xl font-bold text-gray-500">{{ summary.static }}</div>
         </el-card>
       </el-col>
-      <el-col :xs="12" :sm="6">
+      <el-col :xs="12" :sm="4">
+        <el-card shadow="hover" class="stat-card mb-4">
+          <div class="text-xs text-gray-400 mb-1">{{ $t('pages.devices.extra.cw2Online') }}</div>
+          <div class="text-2xl font-bold" style="color: #a78bfa">
+            {{ summary.ccOnline ?? 0 }}<span class="text-sm text-gray-400 font-normal"> / {{ summary.cc ?? 0 }}</span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="12" :sm="4">
         <el-card shadow="hover" class="stat-card mb-4">
           <div class="text-xs text-gray-400 mb-1">{{ $t('pages.devices.extra.coveredClasses') }}</div>
           <div class="text-2xl font-bold">{{ classCount }}</div>
@@ -213,10 +223,90 @@
         </div>
       </template>
 
+      <!-- （2026-12-12 21:14）Class Widgets 2：HTTP 轮询设备，指令集与 CI 不同 -->
+      <template v-if="visibleCc.length">
+        <div v-if="mode === 'all'" class="text-xs text-gray-400 mb-2 mt-2">
+          Class Widgets 2 · {{ visibleCc.length }} {{ $t('pages.devices.extra.unit') }}（{{ $t('pages.devices.extra.cw2Hint') }}）
+        </div>
+        <el-alert
+          v-if="mode === 'cw2'"
+          type="info"
+          :closable="false"
+          show-icon
+          class="mb-3"
+          :title="$t('pages.devices.extra.cw2ModeTitle')"
+          :description="$t('pages.devices.extra.cw2ModeDesc')"
+        />
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-4">
+          <el-card v-for="d in visibleCc" :key="d.id" shadow="hover" class="device-card">
+            <div class="flex items-center gap-3">
+              <div class="device-icon">
+                <el-icon :size="20"><Platform /></el-icon>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold truncate">{{ d.name || $t('pages.devices.extra.unnamedDevice') }}</div>
+                <div class="text-xs text-gray-400 truncate">{{ d.className || '—' }}</div>
+              </div>
+              <el-tag size="small" effect="dark" style="background: #7c3aed; border-color: #7c3aed">CW2</el-tag>
+            </div>
+
+            <div class="mt-3 space-y-1 text-xs text-gray-500">
+              <div class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.cw2Status') }}</span>
+                <span>
+                  <el-tag v-if="d.revoked" size="small" type="danger" effect="plain">{{ $t('pages.devices.extra.cw2Revoked') }}</el-tag>
+                  <el-tag v-else-if="d.online" size="small" type="success" effect="plain">{{ $t('pages.devices.extra.online') }}</el-tag>
+                  <el-tag v-else size="small" type="info" effect="plain">{{ $t('pages.devices.extra.offline') }}</el-tag>
+                </span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.lastSeen') }}</span><span>{{ d.lastSeen ? formatTime(d.lastSeen) : '—' }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.installationId') }}</span>
+                <span class="font-mono truncate" :title="d.installationId">{{ shortId(d.installationId) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.cw2Versions') }}</span>
+                <span class="font-mono">{{ d.appVersion || '—' }} / {{ d.pluginVersion || '—' }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.cw2Revisions') }}</span>
+                <span class="font-mono">{{ d.scheduleRevision }} / {{ d.policyRevision }}</span>
+              </div>
+              <div v-if="d.lastError" class="flex justify-between gap-2">
+                <span>{{ $t('pages.devices.extra.cw2LastError') }}</span>
+                <span class="truncate" style="color: #f87171" :title="d.lastError">{{ d.lastError }}</span>
+              </div>
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-1">
+              <el-button size="small" :disabled="!d.online" :loading="ccBusy === d.id + ':refresh'" @click="ccCommand(d, 'refresh_status')">
+                {{ $t('pages.devices.extra.cw2Refresh') }}
+              </el-button>
+              <el-button size="small" :disabled="!d.online" :loading="ccBusy === d.id + ':diag'" @click="ccCommand(d, 'upload_diagnostics')">
+                {{ $t('pages.devices.extra.cw2Diagnostics') }}
+              </el-button>
+              <el-button size="small" :disabled="!d.online" @click="ccCustom(d)">
+                {{ $t('pages.devices.extra.cw2Custom') }}
+              </el-button>
+              <el-button size="small" text type="danger" :disabled="!d.online" @click="confirmCcRestart(d)">
+                {{ $t('pages.devices.restart') }}
+              </el-button>
+              <el-button size="small" text type="danger" :disabled="d.revoked" @click="confirmCcRevoke(d)">
+                {{ $t('pages.devices.extra.unpair') }}
+              </el-button>
+            </div>
+          </el-card>
+        </div>
+      </template>
+
       <el-empty
-        v-if="!visibleGrpc.length && !visibleStatic.length"
+        v-if="!visibleGrpc.length && !visibleStatic.length && !visibleCc.length"
         :image-size="100"
-        :description="mode === 'static'
+        :description="mode === 'cw2'
+          ? $t('pages.devices.extra.emptyCw2')
+          : mode === 'static'
           ? $t('pages.devices.extra.emptyStatic')
           : mode === 'grpc'
             ? $t('pages.devices.extra.emptyGrpc')
@@ -286,7 +376,7 @@
 </template>
 
 <script setup lang="ts">
-import { Monitor, Refresh } from "@element-plus/icons-vue";
+import { Monitor, Platform, Refresh } from "@element-plus/icons-vue";
 import { isDemoTour, DEMO_DEVICES } from "@/composables/useTour";
 import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import {
@@ -306,16 +396,21 @@ definePageMeta({ protected: true, title: "pageTitle.devices" });
 const loading = ref(false);
 const clients = ref<any[]>([]);
 const staticDevices = ref<any[]>([]);
-const summary = reactive({ total: 0, grpc: 0, grpcOnline: 0, static: 0, classes: 0 });
+/** （2026-12-12 21:16）Class Widgets 2 设备与 CI 设备同页展示，但指令完全不同 */
+const ccDevices = ref<any[]>([]);
+const summary = reactive({ total: 0, grpc: 0, grpcOnline: 0, static: 0, classes: 0, cc: 0, ccOnline: 0 });
 
-/** 两种接入方式并存，用这个切换看哪一类 */
-const mode = ref<"all" | "grpc" | "static">("all");
+/** 三种接入方式并存，用这个切换看哪一类 */
+const mode = ref<"all" | "grpc" | "static" | "cw2">("all");
 const demoActive = computed(() => isDemoTour("devices"));
 const visibleGrpc = computed(() => {
-  const base = mode.value === "static" ? [] : clients.value;
+  const base = mode.value === "static" || mode.value === "cw2" ? [] : clients.value;
   return demoActive.value ? [...DEMO_DEVICES, ...base] : base;
 });
-const visibleStatic = computed(() => (mode.value === "grpc" ? [] : staticDevices.value));
+const visibleStatic = computed(() =>
+  mode.value === "grpc" || mode.value === "cw2" ? [] : staticDevices.value,
+);
+const visibleCc = computed(() => (mode.value === "all" || mode.value === "cw2" ? ccDevices.value : []));
 
 const classCount = computed(
   () => new Set(clients.value.map((c) => c.identity).filter(Boolean)).size,
@@ -355,11 +450,106 @@ async function fetchAll() {
     const d = res.data || {};
     clients.value = d.grpc || [];
     staticDevices.value = d.static || [];
+    ccDevices.value = d.cc || [];
     Object.assign(summary, d.summary || {});
   } catch {
     /* 静默 */
   } finally {
     loading.value = false;
+  }
+}
+
+// ── Class Widgets 2（HTTP 轮询，指令集与 CI 不同）──
+const ccBusy = ref("");
+
+/** installationId / 设备 id 太长，卡片里只显示头尾 */
+function shortId(v: string): string {
+  const s = String(v || "");
+  if (!s) return "—";
+  if (s.length <= 16) return s;
+  return `${s.slice(0, 8)}…${s.slice(-4)}`;
+}
+
+/**
+ * （2026-12-12 21:20）CW2 命令一律进 cc_commands 队列，由设备下次 sync 拉走。
+ * 这里只做「投递」，是否执行要看设备回执，所以提示语是"已排队"而不是"已执行"。
+ */
+async function ccCommand(d: any, type: string, payload: any = {}) {
+  ccBusy.value = `${d.id}:${type === "upload_diagnostics" ? "diag" : type === "refresh_status" ? "refresh" : "custom"}`;
+  try {
+    const res: any = await $fetch("/api/v1/console/ci/central/commands", {
+      method: "POST",
+      headers: auth(),
+      body: { deviceId: d.id, type, payload, expiresInSeconds: 600 },
+    });
+    if (res?.code !== 0) throw new Error(res?.msg || "发送失败");
+    ElMessage.success(t("pages.devices.extra.cw2Queued"));
+  } catch (e: any) {
+    ElMessage.error(e?.data?.msg || e?.message || t("pages.devices.extra.cw2SendFailed"));
+  } finally {
+    ccBusy.value = "";
+  }
+}
+
+/** 自由命令：CW2 的 payload 结构由客户端插件定义，这里给个模板让人自己填 */
+async function ccCustom(d: any) {
+  let raw = "";
+  try {
+    const r = await ElMessageBox.prompt(t("pages.devices.extra.cw2CustomTip"), t("pages.devices.extra.cw2CustomTitle"), {
+      inputType: "textarea",
+      inputValue: '{\n  "type": "show_notification",\n  "payload": {}\n}',
+      confirmButtonText: t("pages.devices.extra.send"),
+      cancelButtonText: t("reauth.cancel"),
+    });
+    raw = String(r.value || "").trim();
+  } catch {
+    return;
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    ElMessage.error(t("pages.devices.extra.cw2InvalidJson"));
+    return;
+  }
+  const type = String(parsed?.type || "").trim();
+  if (!type) {
+    ElMessage.error(t("pages.devices.extra.cw2InvalidJson"));
+    return;
+  }
+  await ccCommand(d, type, parsed?.payload || {});
+}
+
+function confirmCcRestart(d: any) {
+  ElMessageBox.confirm(
+    t("pages.devices.extra.cw2RestartConfirm", { name: d.name || d.className || "" }),
+    t("pages.devices.restart"),
+    { type: "warning", confirmButtonText: t("pages.devices.restart"), cancelButtonText: t("reauth.cancel") },
+  )
+    .then(() => ccCommand(d, "restart_app"))
+    .catch(() => {});
+}
+
+async function confirmCcRevoke(d: any) {
+  try {
+    await ElMessageBox.confirm(
+      t("pages.devices.extra.cw2RevokeConfirm", { name: d.name || d.className || "" }),
+      t("pages.devices.extra.unpair"),
+      { type: "warning", confirmButtonText: t("pages.devices.extra.unpair"), cancelButtonText: t("reauth.cancel") },
+    );
+  } catch {
+    return;
+  }
+  try {
+    const res: any = await $fetch(`/api/v1/console/ci/central/devices/${d.id}/revoke`, {
+      method: "POST",
+      headers: auth(),
+    });
+    if (res?.code !== 0) throw new Error(res?.msg || "解绑失败");
+    ElMessage.success(t("pages.devices.extra.cw2RevokedDone"));
+    await fetchAll();
+  } catch (e: any) {
+    ElMessage.error(e?.data?.msg || e?.message || t("pages.devices.extra.cw2SendFailed"));
   }
 }
 
@@ -577,7 +767,7 @@ onMounted(fetchAll);
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #d1d5db;
+  background: var(--el-border-color, #d1d5db);
   flex-shrink: 0;
 }
 .status-dot.online {
