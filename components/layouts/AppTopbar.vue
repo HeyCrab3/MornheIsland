@@ -4,12 +4,15 @@
        三块的表面类**永远存在**，没有壁纸时由 surface.css 的
        `.mi-page-bg:not(.mi-wall) .mi-topbar-surface` 规则把它们擦成透明 ——
        这样不会再出现「某个状态下 class 凭空消失」的调试困难。 -->
+  <!-- （2026-12-12 17:14）改用 flex 三段布局 + 中间包裹容器 flex-1 min-w-0：
+       之前 grid-cols-[1fr_auto_1fr] 在中间导航过宽时会撑爆整行、把右侧工具区挤出屏幕，
+       手机端隐藏 nav 后仍占空列。现在两侧保持不换行，中间剩余空间不足时仅在 nav 内部横向滚动。 -->
   <header
-    class="h-14 shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2"
+    class="h-14 shrink-0 flex items-center justify-between gap-2 min-w-0 max-w-full px-1 sm:px-2"
     data-tour="topbar"
   >
     <div
-      class="top-block mi-topbar-surface shrink-0 justify-self-start"
+      class="top-block mi-topbar-surface shrink-0 min-w-0"
       :class="blockClass"
     >
       <!-- （2026-12-05 19:47）汉堡常驻：桌面也保留，作为「功能去哪了」的兜底入口，
@@ -18,7 +21,7 @@
         <el-button
           circle
           text
-          :title="t('nav.allMenu')"
+          :aria-label="t('nav.allMenu')"
           @click="layoutStore.showMobileSidebar()"
         >
           <el-icon :size="20"><Menu /></el-icon>
@@ -38,37 +41,39 @@
       </NuxtLink>
     </div>
 
-    <!-- 一级导航：作为中间那块 -->
-    <nav
-      class="top-block top-block-nav mi-topbar-surface hidden md:flex w-fit max-w-full min-w-0 justify-self-center"
-      :class="blockClass"
-      :aria-label="t('nav.menu')"
-    >
-      <!-- （2026-12-05 20:16）补图标：纯文字在顶栏里辨识度太低 -->
-      <button
-        v-for="g in topGroups"
-        :key="g.key"
-        type="button"
-        class="top-item"
-        :class="{ active: activeGroup?.key === g.key }"
-        :aria-current="activeGroup?.key === g.key ? 'page' : undefined"
-        @click="goGroup(g)"
+    <!-- 一级导航：作为中间那块，外层 flex-1 min-w-0 居中并限制最大可用宽度 -->
+    <div class="hidden md:flex flex-1 min-w-0 justify-center">
+      <nav
+        class="top-block top-block-nav mi-topbar-surface max-w-full min-w-0"
+        :class="blockClass"
+        :aria-label="t('nav.menu')"
       >
-        <el-icon :size="16" class="top-icon"
-          ><component :is="g.icon"
-        /></el-icon>
-        <span>{{ g.label }}</span>
-      </button>
-    </nav>
+        <!-- （2026-12-05 20:16）补图标：纯文字在顶栏里辨识度太低 -->
+        <button
+          v-for="g in topGroups"
+          :key="g.key"
+          type="button"
+          class="top-item"
+          :class="{ active: activeGroup?.key === g.key }"
+          :aria-current="activeGroup?.key === g.key ? 'page' : undefined"
+          @click="goGroup(g)"
+        >
+          <el-icon :size="16" class="top-icon"
+            ><component :is="g.icon"
+          /></el-icon>
+          <span>{{ g.label }}</span>
+        </button>
+      </nav>
+    </div>
 
     <!-- 右侧：语言 / 主题 / 用户，作为第三块 -->
     <div
-      class="top-block mi-topbar-surface shrink-0 justify-self-end"
+      class="top-block mi-topbar-surface shrink-0 min-w-0"
       :class="blockClass"
     >
       <el-tooltip :content="t('nav.language')"
         ><el-dropdown trigger="click" @command="onLocale">
-          <button type="button" class="icon-btn" :title="t('nav.language')">
+          <button type="button" class="icon-btn" :aria-label="t('nav.language')">
             <el-icon :size="18"><Compass /></el-icon>
           </button>
           <template #dropdown>
@@ -90,7 +95,7 @@
         ><button
           type="button"
           class="icon-btn"
-          :title="t('sidebar.switchTheme')"
+          :aria-label="t('sidebar.switchTheme')"
           @click="dark.toggle"
         >
           <el-icon :size="18"
@@ -185,11 +190,14 @@ function onCommand(cmd: string) {
   border-radius: 16px;
 }
 
-/* （2026-12-05 21:25）中间那块按内容宽度收缩（w-fit），项过多时才横向滚动 */
+/* （2026-12-05 21:25）中间那块按内容宽度收缩（w-fit），项过多时才横向滚动
+   （2026-12-12 17:14）不能在 overflow-x: auto 容器上写 justify-content: center，
+   否则溢出时左侧首个导航项会落入负滚动区导致滑不到；改由外层容器居中，内部保持 flex-start。 */
 .top-block-nav {
+  display: inline-flex;
   width: fit-content;
   max-width: 100%;
-  justify-content: center;
+  justify-content: flex-start;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -202,9 +210,10 @@ function onCommand(cmd: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 
   white-space: nowrap;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -215,6 +224,12 @@ function onCommand(cmd: string) {
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+
+@media (min-width: 1024px) {
+  .top-item {
+    padding: 6px 14px;
+  }
 }
 
 .top-item:hover {
@@ -257,6 +272,7 @@ function onCommand(cmd: string) {
 .user-btn {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   gap: 6px;
   padding: 3px 6px 3px 3px;
   border: none;

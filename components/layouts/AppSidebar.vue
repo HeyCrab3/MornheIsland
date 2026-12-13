@@ -91,12 +91,17 @@
           <div class="text-sm font-medium truncate">{{ userStore.userName || $t('sidebar.notLoggedIn') }}</div>
           <div class="text-xs text-gray-400 font-mono truncate">{{ userStore.userId }}</div>
         </div>
-        <el-button circle text size="small" :title="$t('sidebar.switchTheme')" @click="dark.toggle">
-          <el-icon><Sunny v-if="dark.isDark.value" /><Moon v-else /></el-icon>
-        </el-button>
-        <el-button circle text size="small" :title="$t('sidebar.logout')" @click="logout">
-          <el-icon><SwitchButton /></el-icon>
-        </el-button>
+        <!-- （2026-12-12 21:38）移动端抽屉里没有空间写文字，提示统一交给 el-tooltip -->
+        <el-tooltip :content="$t('sidebar.switchTheme')" placement="top" :show-after="120">
+          <el-button circle text size="small" :aria-label="$t('sidebar.switchTheme')" @click="dark.toggle">
+            <el-icon><Sunny v-if="dark.isDark.value" /><Moon v-else /></el-icon>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip :content="$t('sidebar.logout')" placement="top" :show-after="120">
+          <el-button circle text size="small" :aria-label="$t('sidebar.logout')" @click="logout">
+            <el-icon><SwitchButton /></el-icon>
+          </el-button>
+        </el-tooltip>
       </div>
       <el-select
         :model-value="locale"

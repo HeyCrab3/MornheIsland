@@ -317,7 +317,7 @@ onMounted(load);
 }
 .stat-label {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--el-text-color-secondary, #6b7280);
 }
 .ap-msg {
   white-space: pre-wrap;
@@ -327,7 +327,7 @@ onMounted(load);
 }
 .ap-contact {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--el-text-color-placeholder, #9ca3af);
   margin-top: 4px;
 }
 .ap-detail {
@@ -344,14 +344,14 @@ onMounted(load);
 .ap-k {
   width: 76px;
   flex: none;
-  color: #6b7280;
+  color: var(--el-text-color-secondary, #6b7280);
 }
 .ap-quote {
   white-space: pre-wrap;
   line-height: 1.75;
   font-size: 13px;
-  background: rgb(15 23 42 / 0.04);
-  border-left: 3px solid rgb(15 23 42 / 0.15);
+  background: var(--el-fill-color-light, rgb(15 23 42 / 0.04));
+  border-left: 3px solid var(--el-border-color, rgb(15 23 42 / 0.15));
   border-radius: 8px;
   padding: 10px 12px;
 }

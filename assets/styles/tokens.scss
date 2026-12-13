@@ -45,3 +45,37 @@
   --mi-gradient:           linear-gradient(135deg, #A6C2F7 0%, #9B8FC2 100%);
   --mi-gradient-strong:    linear-gradient(135deg, #859BC6 0%, #4D3B8E 100%);
 }
+
+/* （2026-12-12 20:40）暗色下的品牌 Token。
+   原来只有一套浅色值，凡是拿 --mi-brand-light / --mi-bg-page / --mi-text-* 画的地方
+   在暗色下都会变成「亮块」「深字压深底」。这里只覆盖数值，结构不变；
+   看板（pages/board.vue）不用这些 token，不受影响。 */
+.dark {
+  --mi-brand:              #A6C2F7;
+  --mi-brand-deep:         #C3D4FA;
+  --mi-brand-light:        #2A3550;
+
+  --mi-accent:             #B7A9E8;
+  --mi-accent-light:       #C9BFF0;
+  --mi-accent-bg:          #2A2545;
+
+  --mi-danger:             #F07171;
+  --mi-danger-light:       #7A3A3A;
+  --mi-danger-bg:          #3A2222;
+
+  --mi-bg-page:            #1A1C20;
+  --mi-bg-white:           #232529;
+
+  --mi-text-primary:       #F2F3F5;
+  --mi-text-regular:       #D6D8DB;
+  --mi-text-secondary:     #A0A3A8;
+  --mi-text-placeholder:   #7A7D82;
+  --mi-text-disabled:      #5A5D62;
+
+  --mi-border:             #3A3D42;
+  --mi-border-light:       #2E3136;
+
+  --mi-shadow-sm:          0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --mi-shadow-md:          0 4px 8px -2px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
+  --mi-shadow-lg:          0 12px 24px -8px rgba(0, 0, 0, 0.55), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+}

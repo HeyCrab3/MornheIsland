@@ -463,10 +463,13 @@
       </el-form>
     </el-drawer>
   </ClientOnly>
+  <div class="w-screen h-screen fixed top-0 left-0" v-if="!isMounted" v-loading="true" element-loading-text="正在加载看板，受网络情况影响，这可能需要几秒到几十秒不等的时间"/>
 </template>
 
 <script setup lang="ts">
 const { t } = useI18n();
+const isMounted = ref(false);
+
 definePageMeta({ layout: false, title: "pageTitle.board" });
 
 const STORAGE_KEY = "mi-board-settings-v1";
@@ -1095,6 +1098,8 @@ onMounted(() => {
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("keydown", onKeydown);
+
+  isMounted.value = true
 });
 
 onBeforeUnmount(() => {

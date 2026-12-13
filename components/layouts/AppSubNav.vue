@@ -12,33 +12,43 @@
     <div v-else class="h-2 shrink-0"></div>
 
     <nav class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5" :aria-label="group.label">
-      <NuxtLink
+      <!-- （2026-12-12 21:34）折叠后只剩图标，用 el-tooltip 补名称；
+           展开时文字就在旁边，把它禁掉，避免鼠标划过弹两个提示 -->
+      <el-tooltip
         v-for="item in group.items"
         :key="item.path"
-        :to="item.path"
-        :target="item.target"
-        :rel="item.target ? 'noopener noreferrer' : undefined"
-        class="nav-item text-gray-500 dark:text-gray-300"
-        :class="{ active: isActive(item), 'justify-center': collapsed }"
-        :title="collapsed ? item.label : undefined"
-        :aria-current="isActive(item) ? 'page' : undefined"
+        :content="item.label"
+        placement="right"
+        :disabled="!collapsed"
+        :show-after="120"
+        :hide-after="0"
       >
-        <el-icon :size="17"><component :is="item.icon" /></el-icon>
-        <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
-        <span v-if="item.target && !collapsed" class="ml-auto text-[10px] opacity-50">↗</span>
-      </NuxtLink>
+        <NuxtLink
+          :to="item.path"
+          :target="item.target"
+          :rel="item.target ? 'noopener noreferrer' : undefined"
+          class="nav-item text-gray-500 dark:text-gray-300"
+          :class="{ active: isActive(item), 'justify-center': collapsed }"
+          :aria-current="isActive(item) ? 'page' : undefined"
+        >
+          <el-icon :size="17"><component :is="item.icon" /></el-icon>
+          <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
+          <span v-if="item.target && !collapsed" class="ml-auto text-[10px] opacity-50">↗</span>
+        </NuxtLink>
+      </el-tooltip>
     </nav>
 
     <!-- 折叠开关：编辑类页面（wide）会自动收起，给画布让出宽度 -->
-    <button
-      type="button"
-      class="collapse-btn"
-      :title="collapsed ? t('nav.expand') : t('nav.collapse')"
-      :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')"
-      @click="emit('toggle')"
-    >
-      <el-icon :size="16"><CaretRight v-if="collapsed" /><CaretLeft v-else /></el-icon>
-    </button>
+    <el-tooltip :content="collapsed ? t('nav.expand') : t('nav.collapse')" placement="right" :show-after="120">
+      <button
+        type="button"
+        class="collapse-btn"
+        :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')"
+        @click="emit('toggle')"
+      >
+        <el-icon :size="16"><CaretRight v-if="collapsed" /><CaretLeft v-else /></el-icon>
+      </button>
+    </el-tooltip>
   </aside>
 </template>
 

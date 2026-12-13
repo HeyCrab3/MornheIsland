@@ -18,14 +18,14 @@
   <Teleport to="body">
     <div v-if="pickerOpen" class="fixed inset-0 z-50" @click="pickerOpen = false">
       <div
-        class="absolute bg-white rounded-lg shadow-xl border p-2 min-w-32"
+        class="absolute bg-white dark:bg-neutral-800 rounded-lg shadow-xl border border-gray-200 dark:border-neutral-700 p-2 min-w-32"
         :style="{ left: pickerPos.x + 'px', top: pickerPos.y + 'px' }"
         @click.stop
       >
         <div
           v-for="s in availableSubjects"
           :key="s.name"
-          class="px-3 py-1.5 text-sm rounded cursor-pointer hover:bg-gray-100"
+          class="px-3 py-1.5 text-sm rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-700"
           @click="selectSubject(s.name)"
         >
           {{ s.name }}
@@ -93,19 +93,19 @@ function selectSubject(name: string) {
   border: 1px dashed transparent;
 }
 .cell-zone.empty {
-  border-color: #e5e7eb;
+  border-color: var(--el-border-color-lighter, #e5e7eb);
 }
 .cell-zone.has-subject {
-  background: #e8f0fe;
-  border-color: #90b4f0;
+  background: rgb(59 130 246 / 0.12);
+  border-color: rgb(59 130 246 / 0.45);
   padding: 2px 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .cell-zone.inherited {
-  background: #f0f4e8;
-  border-color: #bccf90;
+  background: rgb(132 204 22 / 0.12);
+  border-color: rgb(132 204 22 / 0.4);
   border-style: dashed;
   padding: 2px 6px;
   display: flex;

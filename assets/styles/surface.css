@@ -375,3 +375,28 @@
    深色主题也不额外写规则，只在 .dark 里覆盖 --mi-glass-* 变量。 */
 
 
+
+/* （2026-12-12 20:30）暗色下的 Tailwind 灰度文本修正。
+   项目里大量用 text-gray-500/600 当次要文字，这些是固定色，在深色底上对比度不足；
+   统一在 .dark 里提亮一档。Element Plus 的 --el-text-color-* 不受影响。
+   surface.css 是未分层的普通 CSS，优先级天然高于 @layer utilities 里的工具类。 */
+.dark .text-gray-900,
+.dark .text-neutral-900 {
+  color: rgb(245 245 245);
+}
+.dark .text-gray-800,
+.dark .text-neutral-800 {
+  color: rgb(229 229 229);
+}
+.dark .text-gray-700,
+.dark .text-neutral-700 {
+  color: rgb(212 212 212);
+}
+.dark .text-gray-600,
+.dark .text-neutral-600 {
+  color: rgb(163 163 163);
+}
+.dark .text-gray-500,
+.dark .text-neutral-500 {
+  color: rgb(163 163 163);
+}

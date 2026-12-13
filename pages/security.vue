@@ -217,7 +217,7 @@
         <p class="text-sm text-gray-500 mb-3">
           {{ $t('pages.security.extra.scanAuthenticator') }}
         </p>
-        <div class="flex justify-center py-2 bg-white rounded-lg">
+        <div class="flex justify-center py-2 bg-white dark:bg-neutral-800 rounded-lg">
           <QrcodeVue :value="setupData.otpauth" :size="180" level="M" render-as="svg" />
         </div>
         <p class="text-xs text-gray-400 mt-2 text-center">{{ $t('pages.security.extra.manualKeyHint') }}</p>

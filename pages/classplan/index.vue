@@ -114,7 +114,7 @@ async function doImport() {
 
 <style scoped>
 .drop-zone {
-  border: 2px dashed #d1d5db;
+  border: 2px dashed var(--el-border-color, #d1d5db);
   border-radius: 10px;
   padding: 36px 20px;
   text-align: center;
