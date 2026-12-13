@@ -1,7 +1,7 @@
 // （2026-12-05 18:58）外观偏好：壁纸 / 高斯模糊强度 / 容器不透明度。
 // 只存在 localStorage —— 教室机器基本一人一机，不值得为此加后端字段；
 // 以后要跨设备同步再补一个 PUT /v1/user/prefs 即可，这里是唯一入口。
-import { reactive, watch } from "vue";
+import { effectScope, getCurrentInstance, onMounted, reactive, watch } from "vue";
 
 export interface UiPrefs {
   wallpaper: string | null;
@@ -19,6 +19,7 @@ const MIN_OPACITY = 0.6;
 
 const prefs = reactive<UiPrefs>({ wallpaper: null, blur: 8, opacity: 0.85, liquid: false });
 let loaded = false;
+let watched = false;
 
 function clamp(v: number, min: number, max: number) {
   return Math.min(max, Math.max(min, v));
@@ -70,11 +71,24 @@ function apply() {
   el.style.setProperty("--mi-liquid-bright", glass ? "1.12" : "1");
 }
 
+function init() {
+  if (!import.meta.client || loaded) return;
+  loaded = true;
+  load();
+  apply();
+}
+
 export function useUiPrefs() {
+  // （2026-12-12 16:49）不能在 setup() 同步读 localStorage：
+  // SSR 时 prefs 是默认值（无壁纸/无液态玻璃），若在客户端水合前同步改写 prefs，
+  // 会导致水合阶段 class/style mismatch，Vue 不会将 mi-glass / mi-liquid / pageStyle 补丁到 DOM；
+  // 延后到 onMounted（水合完成后）再加载，才能触发正常响应式 diff 更新真实 DOM。
   if (import.meta.client && !loaded) {
-    loaded = true;
-    load();
-    apply();
+    if (getCurrentInstance()) {
+      onMounted(init);
+    } else {
+      init();
+    }
   }
 
   function update(patch: Partial<UiPrefs>) {
@@ -88,8 +102,12 @@ export function useUiPrefs() {
 
   // （2026-12-05 21:25）深监听：任何来源（含以后可能加的跨设备同步）改动 prefs
   // 都会重新落 CSS 变量，避免「值改了但样式没跟上」。
-  if (import.meta.client) {
-    watch(prefs, () => apply(), { deep: true });
+  // （2026-12-12 16:49）改用独立 effectScope + 单例标记，避免每次调用重复注册或随组件卸载失效。
+  if (import.meta.client && !watched) {
+    watched = true;
+    effectScope(true).run(() => {
+      watch(prefs, () => apply(), { deep: true });
+    });
   }
 
   return {

@@ -30,6 +30,8 @@ export interface TourStep {
   placement?: TourPlacement;
   /** 进入这一步之前先跳到这个路由（跨页面的导览用） */
   route?: string;
+  /** （2026-12-12 17:14）仅桌面端可见的元素（如 hidden md:flex 的二级侧栏），移动端跳过以免指向不可见区域 */
+  desktopOnly?: boolean;
 }
 
 export interface TourDef {
@@ -48,7 +50,7 @@ export const TOURS: Record<string, TourDef> = {
     steps: [
       { target: null, titleKey: "tour.dashboard.s1.title", descKey: "tour.dashboard.s1.desc" },
       { target: '[data-tour="topbar"]', titleKey: "tour.dashboard.s2.title", descKey: "tour.dashboard.s2.desc", placement: "bottom" },
-      { target: '[data-tour="subnav"]', titleKey: "tour.dashboard.s3.title", descKey: "tour.dashboard.s3.desc", placement: "right" },
+      { target: '[data-tour="subnav"]', titleKey: "tour.dashboard.s3.title", descKey: "tour.dashboard.s3.desc", placement: "right", desktopOnly: true },
       { target: '[data-tour="dash-todo"]', titleKey: "tour.dashboard.s4.title", descKey: "tour.dashboard.s4.desc", placement: "right" },
       { target: '[data-tour="dash-overview"]', titleKey: "tour.dashboard.s5.title", descKey: "tour.dashboard.s5.desc", placement: "left" },
     ],
