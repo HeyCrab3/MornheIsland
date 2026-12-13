@@ -88,7 +88,9 @@
     "deviceDetail": "Device",
     "subaccountDetail": "Sub-account",
     "adminAppeals": "Account appeals",
-    "developer": "Developer"
+    "developer": "Developer",
+    "cw2": "Class Widgets 2 control",
+    "cw2policyEdit": "Edit CW2 policy"
   },
   "pages": {
     "backup": {
@@ -453,7 +455,9 @@
           "schoolAll": "All schools",
           "schoolHint": "Classes in the same school share resources and can bind devices and policies together, then deploy in bulk.",
           "schoolGo": "Go to schools",
-          "schoolUpgrade": "Upgrade from Classes"
+          "schoolUpgrade": "Upgrade from Classes",
+          "cw2MovedHint": "CW2 delivery and commands moved to their own page — schedule, policy and pairing all live there.",
+          "cw2Open": "Open CW2 control"
         }
       },
       "thirdParty": {
@@ -572,7 +576,33 @@
         "refreshNotified": "Refresh requested ({sent} devices)",
         "pluginsFetched": "Fetched {count} plugins",
         "restartConfirm": "Restart ClassIsland on \"{name}\"?",
-        "restartDispatched": "Restart command sent ({sent} devices)"
+        "restartDispatched": "Restart command sent ({sent} devices)",
+        "cw2Online": "CW2 online / total",
+        "cw2Hint": "HTTP polling devices — their commands differ from gRPC ones",
+        "cw2ModeTitle": "Class Widgets 2 devices poll over HTTP",
+        "cw2ModeDesc": "They never use gRPC; each device syncs every 10 seconds. Commands wait in a queue, so a success here only means queued.",
+        "cw2Status": "Status",
+        "cw2Revoked": "Unpaired",
+        "cw2Versions": "App / plugin",
+        "cw2Revisions": "Schedule / policy rev",
+        "cw2LastError": "Last error",
+        "cw2Refresh": "Refresh status",
+        "cw2Diagnostics": "Fetch diagnostics",
+        "cw2Custom": "Custom command",
+        "cw2CustomTitle": "Custom CW2 command",
+        "cw2CustomTip": "Enter a JSON object: type is the command name, payload holds its arguments (optional). The payload shape is defined by the Class Widgets 2 central-control plugin.",
+        "cw2InvalidJson": "Invalid JSON, or missing type",
+        "cw2Queued": "Queued — the device will pick it up on its next sync",
+        "cw2SendFailed": "Failed to send",
+        "cw2RestartConfirm": "Restart Class Widgets 2 on \"{name}\"? Widgets will disappear briefly.",
+        "cw2RevokeConfirm": "Unpair \"{name}\"? It will need a new pairing code, and its old token stops working immediately.",
+        "cw2RevokedDone": "Unpaired",
+        "emptyCw2": "No Class Widgets 2 device has paired yet",
+        "installationId": "Install ID",
+        "unpair": "Unpair",
+        "unnamedDevice": "Unnamed device",
+        "online": "Online",
+        "offline": "Offline"
       },
       "detail": {
         "title": "Device",
@@ -917,7 +947,8 @@
           "sound": "Notification sound",
           "durationLabel": "Display duration",
           "sendNotification": "Send notification",
-          "qrWarning": "⚠️ Do not share this QR code. Anyone who has it can send notifications to this class display, which may disrupt normal teaching."
+          "qrWarning": "⚠️ Do not share this QR code. Anyone who has it can send notifications to this class display, which may disrupt normal teaching.",
+          "qrMissingToken": "This link has no QR token — it may have been truncated when copied. Please scan the class QR code again."
         },
         "onlineDevices": "{count} devices online",
         "seconds": "{count} seconds",
@@ -1109,6 +1140,30 @@
           "jsonSyncHint": "The switch syncs automatically when you edit the JSON; on save, the JSON content takes precedence",
           "savePolicy": "Save policy",
           "fieldInvalid": "Field {key} is missing or has the wrong type"
+        }
+      },
+      "index": {
+        "extra": {
+          "subtitle": "One policy can be referenced by several classes. ClassIsland and Class Widges 2 policies mean different things, so pick a type when creating one.",
+          "newPolicy": "New policy",
+          "typeLabel": "Policy type",
+          "typeCi": "ClassIsland policy",
+          "typeCiHint": "Controls whether clients may change settings, lock the screen, disable plugins, etc.",
+          "typeCw2": "Class Widges 2 policy",
+          "typeCw2Hint": "Overrides CW2 configuration keys and can lock selected keys",
+          "filterAll": "All",
+          "filterCi": "CI",
+          "filterCw2": "CW2",
+          "count": "{n} total",
+          "nameLabel": "Name",
+          "namePlaceholder": "e.g. Grade 10 default policy",
+          "nameRequired": "Name is required",
+          "created": "Created",
+          "createFailed": "Failed to create",
+          "deleteReason": "Delete policy “{name}”? Classes referencing it will lose this configuration.",
+          "empty": "No policies yet",
+          "tagCi": "CI",
+          "tagCw2": "CW2"
         }
       }
     },
@@ -1740,6 +1795,103 @@
       "revokeTitle": "Revoke token",
       "revokeConfirm": "After revoking “{name}”, any client using it loses access immediately. Continue?",
       "revokeFailed": "Could not revoke the token"
+    },
+    "cw2": {
+      "extra": {
+        "pageDesc": "Schedule and policy delivery plus remote commands. CW2 does not use gRPC — it syncs over HTTP every 10 seconds, so commands are queued rather than executed immediately.",
+        "pickClass": "Pick a class",
+        "noClass": "You have no class yet — create one in Classes first",
+        "loadFailed": "Failed to load",
+        "tabDevices": "Devices & pairing",
+        "tabSchedule": "Schedule",
+        "tabPolicy": "Policy",
+        "tabCommands": "Commands",
+        "deviceList": "Paired devices",
+        "onlineOf": "{online} / {total} online",
+        "colName": "Device",
+        "colStatus": "Status",
+        "colVersion": "App / plugin",
+        "colRevisions": "Schedule / policy rev",
+        "colDay": "Day",
+        "colEntries": "Periods",
+        "colCommand": "Command",
+        "colState": "State",
+        "colIssued": "Queued at",
+        "colResult": "Ack",
+        "stateAcked": "Acked",
+        "statePending": "Pending",
+        "pairing": "Pairing",
+        "pairingHint": "Open the Class Widgets 2 control plugin on the classroom PC, enter the server address, then this code. Valid for 15 minutes.",
+        "generateCode": "Generate code",
+        "code": "Pairing code",
+        "expiresAt": "Valid until {time}",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Copy failed",
+        "pairingFailed": "Failed to generate",
+        "revokeFailed": "Failed to unpair",
+        "currentRevision": "Current revision: v{n}",
+        "preview": "Preview",
+        "publishSchedule": "Publish schedule",
+        "previewFailed": "{count} errors — nothing will be delivered",
+        "previewFailedShort": "Preview failed",
+        "warnings": "{count} warnings",
+        "previewSummary": "{days} days · {subjects} subjects · {entries} entries",
+        "previewEmpty": "Not previewed yet — use Preview at the top right",
+        "schedulePublished": "Schedule v{revision} published",
+        "publishFailed": "Publish failed",
+        "resetPolicy": "Clear form",
+        "publishPolicy": "Publish policy",
+        "policyHint": "Tick the keys the platform should own; unticked keys keep the device's local value. Keys mirror configs.json of Class Widgets 2.",
+        "policyEmpty": "Tick at least one key",
+        "policyPublished": "Policy v{revision} published",
+        "lockedKeys": "Locked keys (device cannot change)",
+        "lockedHint": "Dot paths such as plugins.enabled. Locked keys cannot be changed on the device, and the platform does not push a value for them.",
+        "dispatch": "Queue a command",
+        "payloadPlaceholder": "payload JSON (optional)",
+        "sendCommand": "Queue",
+        "queueHint": "Commands wait in a queue and are picked up on the next sync; a success here only means queued.",
+        "invalidJson": "payload is not valid JSON",
+        "sendFailed": "Failed to queue",
+        "history": "Commands & acks",
+        "noCommands": "No command queued yet",
+        "pickLibraryPolicy": "Pick from library…",
+        "refreshLibrary": "Refresh",
+        "saveToLibrary": "Save to library",
+        "libraryLoaded": "Loaded “{name}”; tweak it and push when ready",
+        "savedToLibrary": "Saved as “{name}”",
+        "saveFailed": "Save failed",
+        "unnamedClass": "Unnamed class"
+      }
+    },
+    "cw2policy": {
+      "id": {
+        "extra": {
+          "label": "Policy (CW2)",
+          "hint": "Checked means the platform takes over this key and pushes the value below; unchecked keeps whatever the device already has.",
+          "tabConfig": "Settings",
+          "tabLock": "Locked keys",
+          "tabPublish": "Push",
+          "lockHint": "Locked keys are ignored when someone edits them on the device.",
+          "lockPlaceholder": "Pick or type a configuration key to lock",
+          "scheduleReadonly": "Schedule is read-only (pushed by the platform, clients cannot edit)",
+          "publishHint": "Pick a class to push this policy right away.",
+          "pickClass": "Pick a class",
+          "publishNow": "Push now",
+          "published": "Pushed as v{revision}",
+          "publishFailed": "Push failed",
+          "save": "Save policy",
+          "schemaFailed": "Could not load the key schema"
+        }
+      },
+      "groups": {
+        "preferences": "Appearance & widgets",
+        "interactions": "Interaction & hiding",
+        "schedule": "Schedule timing",
+        "notifications": "Notifications",
+        "network": "Network",
+        "app": "Application"
+      }
     }
   },
   "components": {
@@ -1787,7 +1939,10 @@
         "weekLabel": "Week:",
         "weekRuleHint": "Every week = no rotation; Odd + Even weeks = two-week rotation",
         "periodLabel": "Period {index}",
-        "weekCopied": "Copied \"{from}\" to \"{to}\""
+        "weekCopied": "Copied \"{from}\" to \"{to}\"",
+        "dayScheduleLabel": "Schedule per day",
+        "dayScheduleHint": "Heads up: for days with a different schedule, period-to-subject alignment changes — re-check those days before saving.",
+        "dayScheduleFollow": "Days you leave alone follow the first schedule"
       }
     },
     "cw2centralpanel": {
@@ -2175,7 +2330,19 @@
         "segmentNameSuffix": "({name})",
         "endBeforeStart": "{label}: end time must not be earlier than start time",
         "actionJsonError": "The action JSON for \"{name}\" is invalid. Please correct it before saving.",
-        "overlapPrev": "{label}: start time is earlier than the end time ({prevEnd}) of the previous segment ({prevLabel})"
+        "overlapPrev": "{label}: start time is earlier than the end time ({prevEnd}) of the previous segment ({prevLabel})",
+        "sectionsLabel": "Schedules",
+        "addSection": "Add schedule",
+        "sectionDefaultName": "Schedule {n}",
+        "untitledSection": "Untitled schedule",
+        "duplicateSection": "Duplicate",
+        "duplicateSuffix": "copy",
+        "removeSection": "Delete",
+        "removeSectionConfirm": "Deleting \"{name}\" leaves class plans that use it without a matching schedule. Delete anyway?",
+        "removeLastSection": "Keep at least one schedule",
+        "sectionNamePlaceholder": "Name, e.g. Friday",
+        "sectionHint": "Each weekday (and odd/even week) in a class plan can use its own schedule",
+        "sectionAdded": "Schedule added"
       }
     },
     "grpcproxynotice": {
@@ -2255,7 +2422,8 @@
       "layout": "Home Layout",
       "adminAccounts": "Account management",
       "adminAudit": "Sign-in audit",
-      "developer": "Developer"
+      "developer": "Developer",
+      "cw2": "Class Widgets 2"
     }
   },
   "dashboard": {

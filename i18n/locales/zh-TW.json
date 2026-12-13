@@ -88,7 +88,9 @@
     "deviceDetail": "裝置詳情",
     "subaccountDetail": "子帳戶詳情",
     "adminAppeals": "帳號申訴",
-    "developer": "開發者"
+    "developer": "開發者",
+    "cw2": "Class Widgets 2 集控",
+    "cw2policyEdit": "編輯 CW2 策略"
   },
   "pages": {
     "backup": {
@@ -453,7 +455,9 @@
           "schoolAll": "全部學校",
           "schoolHint": "同一學校下的班級可以共享資源、統一綁定裝置與策略，之後還能批次派送。",
           "schoolGo": "去學校管理",
-          "schoolUpgrade": "在班級管理裡升級"
+          "schoolUpgrade": "在班級管理裡升級",
+          "cw2MovedHint": "CW2 的下發與命令已移到獨立頁面，課表、策略、配對都在那裡。",
+          "cw2Open": "開啟 CW2 集控"
         }
       },
       "thirdParty": {
@@ -572,7 +576,33 @@
         "refreshNotified": "已通知重新整理（{sent} 台）",
         "pluginsFetched": "已取得 {count} 個外掛",
         "restartConfirm": "確定要讓「{name}」重新啟動 ClassIsland 嗎？",
-        "restartDispatched": "已下發重啟（{sent} 台）"
+        "restartDispatched": "已下發重啟（{sent} 台）",
+        "cw2Online": "CW2 在線 / 全部",
+        "cw2Hint": "HTTP 輪詢接入，指令與 gRPC 裝置不同",
+        "cw2ModeTitle": "Class Widgets 2 裝置走 HTTP 輪詢",
+        "cw2ModeDesc": "它們不連 gRPC，而是每 10 秒拉一次同步；命令進佇列等裝置取，所以顯示成功只代表已排隊。",
+        "cw2Status": "狀態",
+        "cw2Revoked": "已解綁",
+        "cw2Versions": "應用 / 外掛",
+        "cw2Revisions": "課表 / 策略版本",
+        "cw2LastError": "最近錯誤",
+        "cw2Refresh": "重新整理狀態",
+        "cw2Diagnostics": "取得診斷",
+        "cw2Custom": "自訂命令",
+        "cw2CustomTitle": "自訂 CW2 命令",
+        "cw2CustomTip": "填一個 JSON 物件：type 寫命令名，payload 寫參數（可選）。payload 的結構由 Class Widgets 2 的集控外掛定義。",
+        "cw2InvalidJson": "JSON 格式不對，或缺少 type",
+        "cw2Queued": "已排入佇列，等裝置下次同步時取走",
+        "cw2SendFailed": "傳送失敗",
+        "cw2RestartConfirm": "確定讓「{name}」重新啟動 Class Widgets 2 嗎？重新啟動期間小工具會短暫消失。",
+        "cw2RevokeConfirm": "確定解綁「{name}」嗎？解綁後它需要重新輸入配對碼，且舊權杖立即失效。",
+        "cw2RevokedDone": "已解綁",
+        "emptyCw2": "還沒有 Class Widgets 2 裝置完成配對",
+        "installationId": "安裝 ID",
+        "unpair": "解綁",
+        "unnamedDevice": "未命名裝置",
+        "online": "在線",
+        "offline": "離線"
       },
       "detail": {
         "title": "裝置詳情",
@@ -917,7 +947,8 @@
           "sound": "提示音",
           "durationLabel": "顯示時長",
           "sendNotification": "傳送通知",
-          "qrWarning": "⚠️ QR 碼請勿外傳。轉發出去後任何人都能向本班大螢幕傳送通知，可能干擾正常教學秩序。"
+          "qrWarning": "⚠️ QR 碼請勿外傳。轉發出去後任何人都能向本班大螢幕傳送通知，可能干擾正常教學秩序。",
+          "qrMissingToken": "連結裡沒有二維碼權杖，可能是複製時被截斷了。請重新掃描班級裡面的二維碼。"
         },
         "onlineDevices": "{count} 台裝置上線",
         "seconds": "{count} 秒",
@@ -1109,6 +1140,30 @@
           "jsonSyncHint": "修改 JSON 後開關自動同步，儲存時以 JSON 內容為準",
           "savePolicy": "儲存策略",
           "fieldInvalid": "欄位 {key} 缺失或類型錯誤"
+        }
+      },
+      "index": {
+        "extra": {
+          "subtitle": "一份策略可以被多個班級引用。ClassIsland 與 Class Widges 2 的策略語意不同，建立時請先選類型。",
+          "newPolicy": "新建策略",
+          "typeLabel": "策略類型",
+          "typeCi": "ClassIsland 策略",
+          "typeCiHint": "控制用戶端能否改設定、鎖螢幕、停用外掛等",
+          "typeCw2": "Class Widges 2 策略",
+          "typeCw2Hint": "覆寫 CW2 的設定項，並可鎖定某些鍵",
+          "filterAll": "全部",
+          "filterCi": "CI",
+          "filterCw2": "CW2",
+          "count": "共 {n} 份",
+          "nameLabel": "名稱",
+          "namePlaceholder": "例如：高一一般策略",
+          "nameRequired": "請填寫名稱",
+          "created": "已建立",
+          "createFailed": "建立失敗",
+          "deleteReason": "確定刪除策略「{name}」嗎？引用它的班級會失去這份設定。",
+          "empty": "還沒有策略",
+          "tagCi": "CI",
+          "tagCw2": "CW2"
         }
       }
     },
@@ -1740,6 +1795,103 @@
       "revokeTitle": "撤銷權杖",
       "revokeConfirm": "撤銷「{name}」之後，正在使用它的客戶端會立刻失去存取權限。確定嗎？",
       "revokeFailed": "撤銷失敗"
+    },
+    "cw2": {
+      "extra": {
+        "pageDesc": "課表下發、策略下發與遠端命令。CW2 不連 gRPC，靠每 10 秒一次 HTTP 同步，所以命令是排隊投遞、不是立即執行。",
+        "pickClass": "選擇班級",
+        "noClass": "你名下還沒有班級，先去「班級管理」建一個",
+        "loadFailed": "載入失敗",
+        "tabDevices": "裝置與配對",
+        "tabSchedule": "課表下發",
+        "tabPolicy": "策略",
+        "tabCommands": "命令",
+        "deviceList": "已配對裝置",
+        "onlineOf": "在線 {online} / {total}",
+        "colName": "裝置",
+        "colStatus": "狀態",
+        "colVersion": "應用 / 外掛",
+        "colRevisions": "課表 / 策略版本",
+        "colDay": "星期",
+        "colEntries": "節次",
+        "colCommand": "命令",
+        "colState": "狀態",
+        "colIssued": "投遞時間",
+        "colResult": "回執",
+        "stateAcked": "已回執",
+        "statePending": "待取走",
+        "pairing": "配對",
+        "pairingHint": "在教室電腦上開啟 Class Widgets 2 的集控外掛，填入伺服器位址後輸入這個碼，15 分鐘內有效。",
+        "generateCode": "產生配對碼",
+        "code": "配對碼",
+        "expiresAt": "有效期限至 {time}",
+        "copy": "複製",
+        "copied": "已複製",
+        "copyFailed": "複製失敗",
+        "pairingFailed": "產生失敗",
+        "revokeFailed": "解綁失敗",
+        "currentRevision": "目前版本：v{n}",
+        "preview": "預覽",
+        "publishSchedule": "發佈課表",
+        "previewFailed": "有 {count} 處錯誤，課表不會下發",
+        "previewFailedShort": "預覽失敗",
+        "warnings": "{count} 條提醒",
+        "previewSummary": "{days} 天 · {subjects} 個科目 · {entries} 條節次",
+        "previewEmpty": "還沒預覽，點右上角「預覽」產生一份看看",
+        "schedulePublished": "已發佈課表 v{revision}",
+        "publishFailed": "發佈失敗",
+        "resetPolicy": "清空表單",
+        "publishPolicy": "發佈策略",
+        "policyHint": "勾選要由平台接管的項目；沒勾的項目保持裝置本地的設定。鍵名對應 Class Widgets 2 的 configs.json。",
+        "policyEmpty": "至少要勾選一項",
+        "policyPublished": "已發佈策略 v{revision}",
+        "lockedKeys": "鎖定項目（裝置本地不可修改）",
+        "lockedHint": "填點路徑，例如 plugins.enabled；鎖定後學生改不動，但平台也不下發它的值。",
+        "dispatch": "投遞命令",
+        "payloadPlaceholder": "payload JSON（可選）",
+        "sendCommand": "投遞",
+        "queueHint": "命令進佇列，裝置下次同步時取走並回執；顯示成功只代表已排隊。",
+        "invalidJson": "payload 不是合法 JSON",
+        "sendFailed": "投遞失敗",
+        "history": "命令與回執",
+        "noCommands": "還沒有投遞過命令",
+        "pickLibraryPolicy": "從策略庫選擇…",
+        "refreshLibrary": "重新整理",
+        "saveToLibrary": "另存到策略庫",
+        "libraryLoaded": "已載入「{name}」，可以微調後再下發",
+        "savedToLibrary": "已儲存為「{name}」",
+        "saveFailed": "儲存失敗",
+        "unnamedClass": "未命名班級"
+      }
+    },
+    "cw2policy": {
+      "id": {
+        "extra": {
+          "label": "策略（CW2）",
+          "hint": "勾選表示由平台接管這一項並下發對應值；不勾選則保留裝置上的原值。",
+          "tabConfig": "設定項",
+          "tabLock": "鎖定項",
+          "tabPublish": "下發",
+          "lockHint": "鎖定後，裝置上手動修改這些設定會被 CW2 忽略。",
+          "lockPlaceholder": "選擇或輸入要鎖定的設定鍵",
+          "scheduleReadonly": "課表唯讀（由平台下發，用戶端不可修改）",
+          "publishHint": "選一個班級立即把這份策略下發過去。",
+          "pickClass": "選擇班級",
+          "publishNow": "立即下發",
+          "published": "已下發，版本 v{revision}",
+          "publishFailed": "下發失敗",
+          "save": "儲存策略",
+          "schemaFailed": "讀取設定鍵表失敗"
+        }
+      },
+      "groups": {
+        "preferences": "外觀與小工具",
+        "interactions": "互動與隱藏",
+        "schedule": "課表時長",
+        "notifications": "通知",
+        "network": "網路",
+        "app": "應用"
+      }
     }
   },
   "components": {
@@ -1787,7 +1939,10 @@
         "weekLabel": "週次：",
         "weekRuleHint": "每週 = 不輪替；單週 + 雙週 = 兩週輪替",
         "periodLabel": "第{index}節",
-        "weekCopied": "已將「{from}」複製到「{to}」"
+        "weekCopied": "已將「{from}」複製到「{to}」",
+        "dayScheduleLabel": "每天用哪套作息",
+        "dayScheduleHint": "注意：換了作息的那幾天，節次與科目的對應關係會跟著變，儲存前請再看一眼這些天的課。",
+        "dayScheduleFollow": "沒有單獨設定的那天跟隨第一套作息"
       }
     },
     "cw2centralpanel": {
@@ -2175,7 +2330,19 @@
         "segmentNameSuffix": "（{name}）",
         "endBeforeStart": "{label}：結束時間不得早於開始時間",
         "actionJsonError": "「{name}」的動作 JSON 格式有誤，請修正後儲存。",
-        "overlapPrev": "{label}：開始時間早於前一段（{prevLabel}）的結束時間 {prevEnd}"
+        "overlapPrev": "{label}：開始時間早於前一段（{prevLabel}）的結束時間 {prevEnd}",
+        "sectionsLabel": "作息",
+        "addSection": "新增一套",
+        "sectionDefaultName": "作息 {n}",
+        "untitledSection": "未命名作息",
+        "duplicateSection": "複製這一套",
+        "duplicateSuffix": "副本",
+        "removeSection": "刪除這一套",
+        "removeSectionConfirm": "刪除「{name}」後，正在用這套作息的課表會失去對應時段，需要重新指定。確定刪除？",
+        "removeLastSection": "至少要保留一套作息",
+        "sectionNamePlaceholder": "這套作息的名稱，例如：週五",
+        "sectionHint": "課表裡可以給每天（含單雙週）分別指定用哪一套",
+        "sectionAdded": "已新增一套作息"
       }
     },
     "grpcproxynotice": {
@@ -2255,7 +2422,8 @@
       "layout": "主頁面佈局",
       "adminAccounts": "帳號管理",
       "adminAudit": "登入稽核",
-      "developer": "開發者"
+      "developer": "開發者",
+      "cw2": "Class Widgets 2"
     }
   },
   "dashboard": {

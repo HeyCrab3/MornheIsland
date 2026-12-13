@@ -3,6 +3,7 @@
   "private": false,
   "type": "module",
   "license": "AGPL-3.0-only",
+  "version": "0.6.0",
   "repository": "https://github.com/HeyCrab3/MornheIsland",
   "author": "HeyCrab3",
   "scripts": {

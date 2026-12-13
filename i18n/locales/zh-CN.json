@@ -45,7 +45,8 @@
       "profile": "用户中心",
       "security": "账号安全",
       "layout": "主页面布局",
-      "developer": "开发者"
+      "developer": "开发者",
+      "cw2": "Class Widgets 2"
     }
   },
   "dashboard": {
@@ -219,7 +220,10 @@
         "weekLabel": "周次：",
         "weekRuleHint": "每周 = 不轮换；单周 + 双周 = 两周轮换",
         "periodLabel": "第{index}节",
-        "weekCopied": "已将「{from}」复制到「{to}」"
+        "weekCopied": "已将「{from}」复制到「{to}」",
+        "dayScheduleLabel": "每天用哪套作息",
+        "dayScheduleHint": "注意：换了作息的那几天，节次与科目的对应关系会跟着变，保存前请再看一眼这些天的课。",
+        "dayScheduleFollow": "没有单独设置的那天跟随第一套作息"
       }
     },
     "cw2centralpanel": {
@@ -607,7 +611,19 @@
         "segmentNameSuffix": "（{name}）",
         "endBeforeStart": "{label}：结束时间不晚于开始时间",
         "actionJsonError": "「{name}」的动作 JSON 格式有误，请修正后保存。",
-        "overlapPrev": "{label}：开始时间早于前一段（{prevLabel}）的结束时间 {prevEnd}"
+        "overlapPrev": "{label}：开始时间早于前一段（{prevLabel}）的结束时间 {prevEnd}",
+        "sectionsLabel": "作息",
+        "addSection": "新建一套",
+        "sectionDefaultName": "作息 {n}",
+        "untitledSection": "未命名作息",
+        "duplicateSection": "复制这一套",
+        "duplicateSuffix": "副本",
+        "removeSection": "删除这一套",
+        "removeSectionConfirm": "删除「{name}」后，正在用这套作息的课表会失去对应时段，需要重新指定。确定删除？",
+        "removeLastSection": "至少要保留一套作息",
+        "sectionNamePlaceholder": "这套作息的名称，例如：周五",
+        "sectionHint": "课表里可以给每天（含单双周）分别指定用哪一套",
+        "sectionAdded": "已新建一套作息"
       }
     },
     "grpcproxynotice": {
@@ -786,7 +802,9 @@
     "deviceDetail": "设备详情",
     "subaccountDetail": "子账户详情",
     "adminAppeals": "账号申诉",
-    "developer": "开发者"
+    "developer": "开发者",
+    "cw2": "Class Widgets 2 集控",
+    "cw2policyEdit": "编辑 CW2 策略"
   },
   "pages": {
     "backup": {
@@ -1151,7 +1169,9 @@
           "schoolAll": "全部学校",
           "schoolHint": "同一学校下的班级可以共享资源、统一绑定设备与策略，之后还能批量下发。",
           "schoolGo": "去学校管理",
-          "schoolUpgrade": "在班级管理里升级"
+          "schoolUpgrade": "在班级管理里升级",
+          "cw2MovedHint": "CW2 的下发与命令已挪到独立页面，课表、策略、配对都在那里。",
+          "cw2Open": "打开 CW2 集控"
         }
       },
       "thirdParty": {
@@ -1270,7 +1290,33 @@
         "refreshNotified": "已通知刷新（{sent} 台）",
         "pluginsFetched": "已获取 {count} 个插件",
         "restartConfirm": "确定让「{name}」重启 ClassIsland？",
-        "restartDispatched": "已下发重启（{sent} 台）"
+        "restartDispatched": "已下发重启（{sent} 台）",
+        "cw2Online": "CW2 在线 / 全部",
+        "cw2Hint": "HTTP 轮询接入，指令与 gRPC 设备不同",
+        "cw2ModeTitle": "Class Widgets 2 设备走 HTTP 轮询",
+        "cw2ModeDesc": "它们不连 gRPC，而是每 10 秒拉一次同步；命令进队列等设备取，所以显示成功只代表已排队。",
+        "cw2Status": "状态",
+        "cw2Revoked": "已解绑",
+        "cw2Versions": "应用 / 插件",
+        "cw2Revisions": "课表 / 策略版本",
+        "cw2LastError": "最近错误",
+        "cw2Refresh": "刷新状态",
+        "cw2Diagnostics": "拉取诊断",
+        "cw2Custom": "自定义命令",
+        "cw2CustomTitle": "自定义 CW2 命令",
+        "cw2CustomTip": "填一个 JSON 对象：type 写命令名，payload 写参数（可选）。payload 的结构由 Class Widgets 2 的集控插件定义。",
+        "cw2InvalidJson": "JSON 格式不对，或缺少 type",
+        "cw2Queued": "已排入队列，等设备下次同步时取走",
+        "cw2SendFailed": "发送失败",
+        "cw2RestartConfirm": "确定让「{name}」重启 Class Widgets 2 吗？重启期间小组件会短暂消失。",
+        "cw2RevokeConfirm": "确定解绑「{name}」吗？解绑后它需要重新输入配对码，且旧令牌立即失效。",
+        "cw2RevokedDone": "已解绑",
+        "emptyCw2": "还没有 Class Widgets 2 设备完成配对",
+        "installationId": "安装 ID",
+        "unpair": "解绑",
+        "unnamedDevice": "未命名设备",
+        "online": "在线",
+        "offline": "离线"
       },
       "detail": {
         "title": "设备详情",
@@ -1615,7 +1661,8 @@
           "sound": "提示音",
           "durationLabel": "显示时长",
           "sendNotification": "发送通知",
-          "qrWarning": "⚠️ 二维码请勿外传。转发出去后任何人都能向本班大屏发通知，可能干扰正常教学秩序。"
+          "qrWarning": "⚠️ 二维码请勿外传。转发出去后任何人都能向本班大屏发通知，可能干扰正常教学秩序。",
+          "qrMissingToken": "链接里没有二维码令牌，可能是复制时被截断了。请重新扫描班级里的二维码。"
         },
         "onlineDevices": "{count} 台设备在线",
         "seconds": "{count} 秒",
@@ -1807,6 +1854,30 @@
           "jsonSyncHint": "修改 JSON 后开关自动同步，保存时以 JSON 内容为准",
           "savePolicy": "保存策略",
           "fieldInvalid": "字段 {key} 缺失或类型错误"
+        }
+      },
+      "index": {
+        "extra": {
+          "subtitle": "一份策略可以被多个班级引用。ClassIsland 与 Class Widges 2 的策略语义不同，创建时请先选类型。",
+          "newPolicy": "新建策略",
+          "typeLabel": "策略类型",
+          "typeCi": "ClassIsland 策略",
+          "typeCiHint": "控制客户端能否改设置、锁屏、禁用插件等",
+          "typeCw2": "Class Widges 2 策略",
+          "typeCw2Hint": "覆盖 CW2 的配置项，并可锁定某些键",
+          "filterAll": "全部",
+          "filterCi": "CI",
+          "filterCw2": "CW2",
+          "count": "共 {n} 份",
+          "nameLabel": "名称",
+          "namePlaceholder": "例如：高一常规策略",
+          "nameRequired": "请填写名称",
+          "created": "已创建",
+          "createFailed": "创建失败",
+          "deleteReason": "确定删除策略「{name}」吗？引用它的班级会失去这份配置。",
+          "empty": "还没有策略",
+          "tagCi": "CI",
+          "tagCw2": "CW2"
         }
       }
     },
@@ -2438,6 +2509,103 @@
       "revokeTitle": "吊销令牌",
       "revokeConfirm": "吊销「{name}」之后，正在使用它的客户端会立刻失去访问权限。确定吗？",
       "revokeFailed": "吊销失败"
+    },
+    "cw2": {
+      "extra": {
+        "pageDesc": "课表下发、策略下发与远程命令。CW2 不连 gRPC，靠每 10 秒一次 HTTP 同步，所以命令是排队投递、不是立即执行。",
+        "pickClass": "选择班级",
+        "noClass": "你名下还没有班级，先去「班级管理」建一个",
+        "loadFailed": "加载失败",
+        "tabDevices": "设备与配对",
+        "tabSchedule": "课表下发",
+        "tabPolicy": "策略",
+        "tabCommands": "命令",
+        "deviceList": "已配对设备",
+        "onlineOf": "在线 {online} / {total}",
+        "colName": "设备",
+        "colStatus": "状态",
+        "colVersion": "应用 / 插件",
+        "colRevisions": "课表 / 策略版本",
+        "colDay": "星期",
+        "colEntries": "节次",
+        "colCommand": "命令",
+        "colState": "状态",
+        "colIssued": "投递时间",
+        "colResult": "回执",
+        "stateAcked": "已回执",
+        "statePending": "待取走",
+        "pairing": "配对",
+        "pairingHint": "在教室电脑上打开 Class Widgets 2 的集控插件，填入服务器地址后输入这个码，15 分钟内有效。",
+        "generateCode": "生成配对码",
+        "code": "配对码",
+        "expiresAt": "有效期至 {time}",
+        "copy": "复制",
+        "copied": "已复制",
+        "copyFailed": "复制失败",
+        "pairingFailed": "生成失败",
+        "revokeFailed": "解绑失败",
+        "currentRevision": "当前版本：v{n}",
+        "preview": "预览",
+        "publishSchedule": "发布课表",
+        "previewFailed": "有 {count} 处错误，课表不会下发",
+        "previewFailedShort": "预览失败",
+        "warnings": "{count} 条提醒",
+        "previewSummary": "{days} 天 · {subjects} 个科目 · {entries} 条节次",
+        "previewEmpty": "还没预览，点右上角「预览」生成一份看看",
+        "schedulePublished": "已发布课表 v{revision}",
+        "publishFailed": "发布失败",
+        "resetPolicy": "清空表单",
+        "publishPolicy": "发布策略",
+        "policyHint": "勾选要由平台接管的项；没勾的项保持设备本地的设置。键名对应 Class Widgets 2 的 configs.json。",
+        "policyEmpty": "至少要勾选一项",
+        "policyPublished": "已发布策略 v{revision}",
+        "lockedKeys": "锁定项（设备本地不可修改）",
+        "lockedHint": "填点路径，例如 plugins.enabled；锁定后学生改不动，但平台也不下发它的值。",
+        "dispatch": "投递命令",
+        "payloadPlaceholder": "payload JSON（可选）",
+        "sendCommand": "投递",
+        "queueHint": "命令进队列，设备下次同步时取走并回执；显示成功只代表已排队。",
+        "invalidJson": "payload 不是合法 JSON",
+        "sendFailed": "投递失败",
+        "history": "命令与回执",
+        "noCommands": "还没有投递过命令",
+        "pickLibraryPolicy": "从策略库选择…",
+        "refreshLibrary": "刷新",
+        "saveToLibrary": "另存到策略库",
+        "libraryLoaded": "已载入「{name}」，可以微调后再下发",
+        "savedToLibrary": "已保存为「{name}」",
+        "saveFailed": "保存失败",
+        "unnamedClass": "未命名班级"
+      }
+    },
+    "cw2policy": {
+      "id": {
+        "extra": {
+          "label": "策略（CW2）",
+          "hint": "勾选表示由平台接管这一项并下发对应值；不勾选则保留设备上的原值。",
+          "tabConfig": "配置项",
+          "tabLock": "锁定项",
+          "tabPublish": "下发",
+          "lockHint": "锁定后，设备上手动修改这些配置会被 CW2 忽略。",
+          "lockPlaceholder": "选择或输入要锁定的配置键",
+          "scheduleReadonly": "课表只读（由平台下发，客户端不可修改）",
+          "publishHint": "选一个班级立即把这份策略下发过去。",
+          "pickClass": "选择班级",
+          "publishNow": "立即下发",
+          "published": "已下发，版本 v{revision}",
+          "publishFailed": "下发失败",
+          "save": "保存策略",
+          "schemaFailed": "读取配置键表失败"
+        }
+      },
+      "groups": {
+        "preferences": "外观与小组件",
+        "interactions": "交互与隐藏",
+        "schedule": "课表时长",
+        "notifications": "通知",
+        "network": "网络",
+        "app": "应用"
+      }
     }
   },
   "stores": {

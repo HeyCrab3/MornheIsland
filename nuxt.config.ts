@@ -1,6 +1,15 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { execSync } from "child_process";
+import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
+
+//（2026-12-13 19:05）版本号只维护一处：package.json 的 version。
+// 以前 nuxt.config 里硬编码一份、package.json 没有，发版要改两处还容易忘，
+// 现在在这里读出来注入 runtimeConfig.public.VERSION（页脚、/ 的 SSR 都用它）。
+const pkg = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+) as { version?: string };
+const APP_VERSION = pkg.version || "0.0.0";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -23,7 +32,7 @@ export default defineNuxtConfig({
         execSync("git rev-parse HEAD").toString().trim() ||
         "未知",
       RUNTIME: process.env.NODE_ENV || "production",
-      VERSION: "0.5.1",
+      VERSION: APP_VERSION,
       COMMIT_DATE:
         process.env.COMMIT_DATE ||
         execSync("git show -s --format=%ci").toString().trim() ||
@@ -34,6 +43,11 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       failOnError: false,
+      // （2026-12-12 18:52）显式预渲染 /n：扫码发通知的新入口是 /n?t=<token>，
+      // 这个地址没有任何页面链到它，不写进来的话 `nuxt generate` 不会为它产出
+      // index/n/index.html，静态托管上依旧是 404 —— 也就是用户反馈的
+      // 「/n 一律跳回控制台首页」。动态的 /n/<token> 预渲染不了，只能靠这条兜住。
+      routes: ["/n"],
     },
   },
   elementPlus: {
