@@ -116,9 +116,11 @@ export function useNavMenu() {
       icon: Monitor,
       topLevel: true,
       items: [
-    { path: "/devices", label: t("sidebar.items.devices"), icon: Monitor, cap: "device.control" },
-    // （2026-12-12 21:40）Class Widgets 2 集控：与 CI 设备同属集控运维，但协议与指令独立
-    { path: "/cw2", label: t("sidebar.items.cw2"), icon: Platform, cap: "device.control" },
+        { path: "/devices", label: t("sidebar.items.devices"), icon: Monitor, cap: "device.control" },
+        // （2026-12-19 02:45）P1.5 控制台「看板」单页：设备与配对 / 配置下发 / 素材库
+        { path: "/boards", label: t("sidebar.items.boards"), icon: Picture },
+        // （2026-12-12 21:40）Class Widgets 2 集控：与 CI 设备同属集控运维，但协议与指令独立
+        { path: "/cw2", label: t("sidebar.items.cw2"), icon: Platform, cap: "device.control" },
     { path: "/plugins", label: t("sidebar.items.plugins"), icon: Grid, cap: "device.control" },
         { path: "/health", label: t("sidebar.items.health"), icon: FirstAidKit },
         { path: "/backup", label: t("sidebar.items.backup"), icon: Download, restricted: true },

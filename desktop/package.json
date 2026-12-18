@@ -1,0 +1,23 @@
+{
+  "name": "@mornheisland/board-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "莫宁岛看板桌面端（Tauri v2 + Vue 3 + board-core）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@mornheisland/board-core": "file:../board-core",
+    "@tauri-apps/api": "^2.0.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@vitejs/plugin-vue": "^5.1.0",
+    "vite": "^5.4.0"
+  }
+}

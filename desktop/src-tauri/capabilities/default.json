@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "莫宁岛看板主窗口与设置窗口默认能力（核心事件 + 窗口基础能力）",
+  "windows": ["main", "settings"],
+  "permissions": ["core:default"]
+}

@@ -86,7 +86,8 @@
       </el-button>
     </div>
   </Teleport>
-  <el-dialog :title="$t('components.layouts.helpbuttons.diagnosticInfo')" v-model="showDialog">
+  <!-- （2026-12-18 22:40）优化了一下诊断信息当中对于用户信息的获取，尽量避免 userId 是空置，同时为确保 onMounted 正常执行 诊断信息的dialog会在用户关闭之后销毁 -->
+  <el-dialog :title="$t('components.layouts.helpbuttons.diagnosticInfo')" v-model="showDialog" destroy-on-close>
     <el-alert
       :title="$t('components.layouts.helpbuttons.diagnosticPrivacyHint')"
       show-icon
@@ -98,7 +99,7 @@
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.sessionId') }} {{data?.event_id}}</p>
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.userAgent') }} {{diagnosedData.userAgent}}</p>
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.platform') }} {{diagnosedData.platform}}</p>
-    <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.userId') }} {{diagnosedData.userId}}</p>
+    <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.userId') }} {{store.userId}}</p>
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.time') }} {{diagnosedData.time}}</p>
   </el-dialog>
 </template>
@@ -164,12 +165,11 @@ function startTourHere() {
 const store = useUserStore();
 const showExtra = ref(false);
 const showDialog = ref(false);
-const diagnosedData = {
+const diagnosedData = ref({
     userAgent: navigator.userAgent,
     platform: navigator.platform,
-    userId: store.user_data.userId,
     time: new Date().toISOString(),
-}
+})
 
 const openExternalLink = (url: string) => {
   window.open(url, "_blank");
@@ -178,6 +178,16 @@ const openExternalLink = (url: string) => {
 
 const { data, error, isLoading, getData } = useVisitorData({
   immediate: false,
+});
+
+onMounted(() => {
+  // （2026-12-05 22:38）首次挂载时预取一次，避免用户点「诊断信息」时卡顿
+  getData();
+  diagnosedData.value = {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    time: new Date().toISOString(),
+  }
 });
 </script>
 

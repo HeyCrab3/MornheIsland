@@ -1,0 +1,18 @@
+{
+  "name": "@mornheisland/board-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "莫宁岛看板纯逻辑内核：课表/考试叠加/时间进度/天气预警/设置兼容。零依赖、无 DOM，供网页看板、控制台与桌面端共用。",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schedule": "./src/schedule.ts",
+    "./weather": "./src/weather.ts",
+    "./envelope": "./src/envelope.ts"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "license": "MIT"
+}

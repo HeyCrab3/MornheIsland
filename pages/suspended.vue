@@ -1,5 +1,6 @@
 <template>
-  <div class="sp-page">
+  <!-- （2026-12-18 22:05）根节点改用 <main>，避免从 default 布局重定向过来水合时与根 <div> 碰撞丢样式 -->
+  <main class="sp-page">
     <div class="sp-brand">
       <img src="https://coss.crabapi.cn/crabmtr/mmexport1782563887148.gif" alt="MornheIsland" class="sp-logo" />
       <span class="sp-brand-name">MornheIsland</span>
@@ -121,7 +122,7 @@
         </div>
       </template>
     </div>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">

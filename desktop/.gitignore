@@ -1,0 +1,6 @@
+# （2026-12-19 06:10）桌面端独立目录的构建产物与依赖不进主仓库
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log

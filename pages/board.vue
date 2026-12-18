@@ -467,6 +467,29 @@
 </template>
 
 <script setup lang="ts">
+//（2026-12-19 03:35）P1.3：课表 / 考试叠加 / 测试节次进度 / 天气预警滚动的纯计算抽到 board-core/，
+// 网页看板与桌面端共用同一份实现（本文件只保留响应式包装与网页本地交互）。
+import {
+  currentEntry as findCurrentEntry,
+  currentMainText,
+  currentWeek as calcCurrentWeek,
+  effectiveEntries as mergeEntries,
+  entryProgress,
+  examsForDay,
+  nextEntry as findNextEntry,
+  nextMainText,
+  remainingMinutes,
+  todayEntries as pickTodayEntries,
+  ymd,
+} from "~/board-core/src/schedule";
+import {
+  warningItems as pickWarningItems,
+  warningLoop as loopWarnings,
+  warningScrollSeconds as calcWarningScrollSeconds,
+  warningTotalChars as countWarningChars,
+  weatherEmoji,
+} from "~/board-core/src/weather";
+
 const { t } = useI18n();
 const isMounted = ref(false);
 
@@ -566,14 +589,7 @@ const hhmm = computed(() => clockText.value);
 
 // ── 单双周 ──
 const currentWeek = computed<number | null>(() => {
-  if (!settings.termStart) return null;
-  const start = new Date(`${settings.termStart}T00:00:00`);
-  if (Number.isNaN(start.getTime())) return null;
-  const today = new Date(now.value);
-  today.setHours(0, 0, 0, 0);
-  const days = Math.floor((today.getTime() - start.getTime()) / 86400000);
-  if (days < 0) return null;
-  return Math.floor(days / 7) + 1;
+  return calcCurrentWeek(settings.termStart, now.value);
 });
 
 const identity = computed(() => {
@@ -587,47 +603,10 @@ const identity = computed(() => {
 });
 
 const todayEntries = computed<any[]>(() => {
-  if (!board.value?.days) return [];
-  const dow = now.value.getDay();
-  const week = currentWeek.value;
-  const out: any[] = [];
-  const seen = new Set<string>();
-  for (const day of board.value.days) {
-    if (!(day.weekDays || []).includes(dow)) continue;
-    if (week != null) {
-      /*
-       * 单双周优先用 weekDiv（0=每周 / 1=单周 / 2=双周）算奇偶。
-       * 不能用 weeks 数组：那是 [1]/[2] 这种有限周次，学期往后走一旦超出范围，
-       * 整天都会被过滤掉——表现就是"明明是双周，看板却说今天没有课"。
-       */
-      const div = Number(day.weekDiv ?? 0);
-      if (div === 1 && week % 2 === 0) continue;
-      if (div === 2 && week % 2 === 1) continue;
-      // 兼容早期没有 weekDiv 的数据
-      if (
-        day.weekDiv == null &&
-        Array.isArray(day.weeks) &&
-        !day.weeks.includes(week)
-      )
-        continue;
-    }
-    for (const e of day.entries || []) {
-      const key = `${e.start}-${e.end}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(e);
-    }
-  }
-  return out.sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  return pickTodayEntries(board.value, now.value.getDay(), currentWeek.value);
 });
 
 // ── 考试安排：与标准课表重叠的时段以考试为准 ──
-const pad2 = (n: number) => String(n).padStart(2, "0");
-/** 本地日期 YYYY-MM-DD（不能用 toISOString，那是 UTC，东八区会错一天） */
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
-
 /** 账号级考试安排（来自服务端，该账号下所有班级共用） */
 const serverExams = ref<any[]>([]);
 
@@ -653,27 +632,7 @@ function openExamsPage() {
 }
 
 const todayExams = computed<any[]>(() => {
-  const today = ymd(now.value);
-  return (serverExams.value || [])
-    .filter(
-      (e: any) =>
-        e &&
-        e.date === today &&
-        e.subject &&
-        e.start &&
-        e.end &&
-        e.end > e.start,
-    )
-    .map((e: any) => ({
-      name: t('pages.board.exam'),
-      type: "exam",
-      start: e.start,
-      end: e.end,
-      subject: e.subject,
-      teacher: null,
-      isExam: true,
-    }))
-    .sort((a: any, b: any) => a.start.localeCompare(b.start));
+  return examsForDay(serverExams.value, ymd(now.value), t('pages.board.exam'));
 });
 
 /**
@@ -681,65 +640,39 @@ const todayExams = computed<any[]>(() => {
  * 半开区间比较：aStart < bEnd && bStart < aEnd。
  */
 const effectiveEntries = computed<any[]>(() => {
-  const std = todayEntries.value;
-  const exams = todayExams.value;
-  if (!exams.length) return std;
-  const overlaps = (a: any, b: any) => a.start < b.end && b.start < a.end;
-  const kept = std.filter((s: any) => !exams.some((e: any) => overlaps(s, e)));
-  return [...kept, ...exams].sort((a, b) =>
-    String(a.start).localeCompare(String(b.start)),
-  );
+  return mergeEntries(todayEntries.value, todayExams.value);
 });
 
 const currentEntry = computed<any | null>(
-  () =>
-    effectiveEntries.value.find(
-      (e) => e.start <= hhmm.value && hhmm.value < e.end,
-    ) || null,
+  () => findCurrentEntry(effectiveEntries.value, hhmm.value),
 );
 const nextEntry = computed<any | null>(
-  () => effectiveEntries.value.find((e) => e.start > hhmm.value) || null,
+  () => findNextEntry(effectiveEntries.value, hhmm.value),
 );
 
-const toMin = (t: string) => {
-  const [h, m] = String(t).split(":").map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
 const progress = computed(() => {
-  const e = currentEntry.value;
-  if (!e) return 0;
-  const s = toMin(e.start);
-  const en = toMin(e.end);
-  return Math.max(
-    0,
-    Math.min(1, (toMin(hhmm.value) - s) / Math.max(1, en - s)),
-  );
+  return entryProgress(currentEntry.value, hhmm.value);
 });
 const remainMinutes = computed(() => {
-  const e = currentEntry.value;
-  if (!e) return 0;
-  return Math.max(
-    0,
-    toMin(e.end) - toMin(hhmm.value) - (now.value.getSeconds() > 0 ? 1 : 0) + 1,
-  );
+  return remainingMinutes(currentEntry.value, hhmm.value, now.value.getSeconds());
 });
 
 const currentMain = computed(() => {
-  const e = currentEntry.value;
-  if (!e) return "";
-  if (e.isExam) return e.subject || t('pages.board.exam');
-  if (e.type === "class") return e.subject || e.name || t('components.timelayouteditor.classPeriod');
-  return (
-    e.name ||
-    (e.type === "break" ? t('components.timelayouteditor.break') : e.type === "activity" ? t('pages.board.activity') : t('pages.board.rest'))
-  );
+  return currentMainText(currentEntry.value, {
+    exam: t('pages.board.exam'),
+    classPeriod: t('components.timelayouteditor.classPeriod'),
+    break: t('components.timelayouteditor.break'),
+    activity: t('pages.board.activity'),
+    rest: t('pages.board.rest'),
+  });
 });
 const nextMain = computed(() => {
-  const e = nextEntry.value;
-  if (!e) return "";
-  if (e.isExam) return e.subject || t('pages.board.exam');
-  if (e.type === "class") return e.subject || e.name || t('components.timelayouteditor.classPeriod');
-  return e.name || (e.type === "break" ? t('components.timelayouteditor.break') : t('pages.board.nextClass'));
+  return nextMainText(nextEntry.value, {
+    exam: t('pages.board.exam'),
+    classPeriod: t('components.timelayouteditor.classPeriod'),
+    break: t('components.timelayouteditor.break'),
+    nextClass: t('pages.board.nextClass'),
+  });
 });
 
 const noticeHtml = computed(() => renderMarkdownLite(settings.notice || ""));
@@ -816,19 +749,6 @@ async function copyIframe() {
   } catch {
     ElMessage.error(t('components.cw2centralpanel.copyFailed'));
   }
-}
-
-// ── 天气图标 ──
-function weatherEmoji(code: string): string {
-  const n = Number(code);
-  if (!n) return "🌡";
-  if (n >= 100 && n <= 103) return "☀️";
-  if (n === 104) return "⛅";
-  if (n >= 150 && n <= 153) return "🌙";
-  if (n >= 300 && n <= 399) return "🌧";
-  if (n >= 400 && n <= 499) return "❄️";
-  if (n >= 500 && n <= 515) return "🌫";
-  return "🌤";
 }
 
 // ── 数据拉取 ──
@@ -930,23 +850,13 @@ function onPickClass() {
 
 // ── 预警滚动 ──
 const warningItems = computed<any[]>(() => {
-  const list = weather.value?.warnings;
-  return Array.isArray(list) ? list.filter((w: any) => w?.title) : [];
+  return pickWarningItems(weather.value);
 });
 /** 复制一份用于无缝滚动 */
-const warningLoop = computed<any[]>(() => [
-  ...warningItems.value,
-  ...warningItems.value,
-]);
+const warningLoop = computed<any[]>(() => loopWarnings(warningItems.value));
 
 /** 预警文案总字数（标题 + 正文），用于算滚动时长 */
-const warningTotalChars = computed(() =>
-  warningItems.value.reduce(
-    (n: number, w: any) =>
-      n + String(w.title || "").length + String(w.text || "").length,
-    0,
-  ),
-);
+const warningTotalChars = computed(() => countWarningChars(warningItems.value));
 
 /**
  * 滚动时长 = 总字数 / 速度。
@@ -954,8 +864,7 @@ const warningTotalChars = computed(() =>
  * 由此「字/秒」就是真实阅读速度，可以直接当作可调参数。
  */
 const warningScrollSeconds = computed(() => {
-  const speed = Math.max(1, Number(settings.warningSpeed) || 4);
-  return Math.max(24, Math.round(warningTotalChars.value / speed));
+  return calcWarningScrollSeconds(warningItems.value, settings.warningSpeed);
 });
 
 function warningLevelClass(color: string): string {

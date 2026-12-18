@@ -91,7 +91,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: "MornheIsland 莫宁岛 - ClassIsland / Class Widgets 2 集控平台｜电子课表集控 · 插件分发 · 终端管理 · 班级管理",
+      title: "MornheIsland 莫宁岛 - ClassIsland / Class Widgets 2 集控平台｜电子课表集控 · 大屏看板 · 插件分发 · 终端管理 · 班级管理",
       link: [
         {
           rel: "icon",

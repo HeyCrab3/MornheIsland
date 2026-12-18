@@ -1,5 +1,10 @@
 <template>
-  <div class="login-bg">
+  <!-- （2026-12-18 22:05）根节点改用 <main> 而非 <div>：
+       未登录或令牌过期访问 / 等受保护页面时，SSR 返回的是 default 布局（el-watermark 根 <div>），
+       auth.global.ts 在水合前重定向到 /login 后，若根节点同为 <div>，Vue hydrateElement
+       不会补丁 class 与 scopeId（data-v-*），导致 .login-bg 和 ::before 背景图全部丢失；
+       改用 <main> 可让水合检测到标签不一致并完整重建节点，确保 class 与 data-v-* 始终生效。 -->
+  <main class="login-bg">
     <div class="login-wrapper">
       <!-- 左侧：产品介绍 -->
       <div class="hero bg-white dark:bg-neutral-700">
@@ -78,7 +83,7 @@
     <div class="login-footer">
       ©2019-2026 Crab Studio
     </div>
-  </div>
+  </main>
 </template>
 
 <style>

@@ -1,0 +1,33 @@
+[package]
+name = "mornheisland-board"
+version = "0.1.0"
+description = "莫宁岛看板桌面端（Tauri v2）"
+authors = ["MornheIsland"]
+edition = "2021"
+rust-version = "1.77"
+
+# 库名供 main.rs 与移动端入口引用；crate-type 保持 Tauri v2 模板默认
+[lib]
+name = "mornheisland_board_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# （2026-12-19 04:52）托盘图标需要 tray-icon feature；协议资源用于展示本地缓存的壁纸
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", features = ["json"] }
+tokio = { version = "1", features = ["time"] }
+sha2 = "0.10"
+hex = "0.4"
+keyring = { version = "3", features = ["windows-native"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+
+# （2026-12-19 06:15）Tauri 的 dev / 生产判定：启用 custom-protocol 时把 ../dist 嵌入并离线加载；
+# 不启用时（cargo build / tauri dev）走 devUrl http://localhost:1420。`tauri build` 会自动带上它。
+[features]
+custom-protocol = ["tauri/custom-protocol"]
