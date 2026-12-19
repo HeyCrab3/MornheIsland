@@ -309,6 +309,9 @@ const faqItems = computed(() => [
 const GITHUB_URL = 'https://github.com/HeyCrab3/MornheIsland'
 const ISSUES_URL = 'https://github.com/HeyCrab3/MornheIsland/issues'
 const README_URL = 'https://github.com/HeyCrab3/MornheIsland/blob/master/desktop/README.md'
+// （2026-12-19 21:30）桌面端 0.0.1 测试版已发布到 GitHub Release（资产名 ASCII，便于命令行下载）；下载区主按钮直链安装包。
+const BOARD_RELEASE_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/tag/board-v0.0.1'
+const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/download/board-v0.0.1/MornheIsland-Board_0.0.1_x64-setup.exe'
 </script>
 
 <template>
@@ -835,7 +838,11 @@ const README_URL = 'https://github.com/HeyCrab3/MornheIsland/blob/master/desktop
                             <p class="dl-desc">{{ t('pages.bds.download.desc') }}</p>
 
                             <div class="dl-actions">
-                                <a :href="GITHUB_URL" target="_blank" rel="noopener noreferrer" class="pbtn pbtn--primary pbtn--lg">
+                                <a :href="BOARD_DOWNLOAD_URL" target="_blank" rel="noopener noreferrer" class="pbtn pbtn--primary pbtn--lg">
+                                    <PIcon name="download" />
+                                    {{ t('pages.bds.download.ctaDownload') }}
+                                </a>
+                                <a :href="GITHUB_URL" target="_blank" rel="noopener noreferrer" class="pbtn pbtn--outline-light pbtn--lg">
                                     <PIcon name="github" fill />
                                     {{ t('pages.bds.download.ctaGithub') }}
                                     <PIcon name="arrow-up-right" />
@@ -849,7 +856,7 @@ const README_URL = 'https://github.com/HeyCrab3/MornheIsland/blob/master/desktop
                             <div class="dl-avail">
                                 <div class="dl-avail-row">
                                     <span class="dl-avail-label">{{ t('pages.bds.download.statusInstaller') }}</span>
-                                    <span class="dl-avail-value dl-avail-value--waiting"><i aria-hidden="true"></i>{{ t('pages.bds.download.statusInstallerValue') }}</span>
+                                    <a :href="BOARD_RELEASE_URL" target="_blank" rel="noopener noreferrer" class="dl-avail-value dl-avail-value--ready"><PIcon name="check" />{{ t('pages.bds.download.statusInstallerValue') }}</a>
                                 </div>
                                 <div class="dl-avail-row">
                                     <span class="dl-avail-label">{{ t('pages.bds.download.statusPreview') }}</span>
@@ -4066,6 +4073,24 @@ const README_URL = 'https://github.com/HeyCrab3/MornheIsland/blob/master/desktop
     border-radius: 50%;
     background: #ff9a57;
     box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.16);
+}
+
+/* （2026-12-19 21:32）安装包已发布：可用状态改成可点的下载/ Release 链接 */
+.dl-avail-value--ready {
+    text-decoration: none;
+    transition: color 0.18s ease;
+}
+
+.dl-avail-value--ready:hover {
+    color: #ffb27d;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.dl-avail-value--ready:focus-visible {
+    outline: 2px solid #ffb27d;
+    outline-offset: 3px;
+    border-radius: 4px;
 }
 
 .dl-fine {
