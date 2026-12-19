@@ -92,7 +92,8 @@ export function validateExamsPayload(p: any): string | null {
   return null;
 }
 
-const BG_TYPES = ["gradient", "image"];
+// （2026-12-19 19:40）新版桌面看板支持「必应每日一图」背景
+const BG_TYPES = ["gradient", "image", "bing"];
 const THEMES = ["light", "dark"];
 const SHADOWS = ["auto", "dark", "light", "none"];
 

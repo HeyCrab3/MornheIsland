@@ -1,18 +1,31 @@
-<!-- （2026-12-19 06:00）独立设置窗口：显示/设备/关于 三个分页；本地设置即改即存并通知看板窗口。 -->
+<!-- （2026-12-19 21:30）独立设置窗口（应用层设置）：
+     左侧导航：通用 / 显示 / 集控与通知 / 服务器 / 关于。
+     「定制看板」（看板窗口内的抽屉）只管看板 UI（控件布局、外观、内容、课表、天气）；
+     这里管应用层：语言、自启、全屏/显示器、集控绑定、扫码通知管理二级密码、控制台地址、服务器地址、关于与日志。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-// （2026-12-19 07:52）设置窗口头部使用「莫宁岛看板」官方 Logo
+import { Modal } from "ant-design-vue";
+import {
+  ApiOutlined,
+  CheckOutlined,
+  CloudServerOutlined,
+  DesktopOutlined,
+  InfoCircleOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+} from "@ant-design/icons-vue";
 import logoUrl from "../assets/logo.png";
 import { parseEnvelope } from "@mornheisland/board-core";
 import {
   cmd,
   emitSettingsChanged,
+  onSettingsChanged,
   toBridgeError,
   type BootstrapInfo,
   type DeviceInfo,
   type LocalSettings,
 } from "../bridge";
-import { createT, detectLang, LANGS, normalizeLang, type Lang } from "../i18n";
+import { createT, detectLang, normalizeLang, type Lang } from "../i18n";
 
 interface MonitorInfo {
   index: number;
@@ -25,19 +38,26 @@ interface MonitorInfo {
   y: number;
 }
 
+type Section = "general" | "display" | "console" | "server" | "about";
+
 const lang = ref<Lang>(detectLang());
 const t = computed(() => createT(lang.value));
 const boot = ref<BootstrapInfo | null>(null);
+const section = ref<Section>("general");
+
 const form = reactive<{ language: Lang; hideStatusDot: boolean; apiBase: string; monitorIndex: number | null }>({
   language: lang.value,
   hideStatusDot: false,
   apiBase: "",
   monitorIndex: null,
 });
-const tab = ref<"display" | "device" | "about">("display");
 const savedFlash = ref(false);
 const saveError = ref("");
 let flashTimer: number | undefined;
+
+// 本地设置的「底稿」：localBoard / notifyKey / consoleBaseUrl 等由看板窗口维护的字段不能丢
+const baseSettings = ref<LocalSettings>({});
+let unSettings: (() => void) | null = null;
 
 const autostart = ref(false);
 const monitors = ref<MonitorInfo[]>([]);
@@ -51,7 +71,6 @@ const lastSyncAt = ref<string | null>(null);
 
 const logs = ref<string[]>([]);
 const logsLoading = ref(false);
-const confirmUnpair = ref(false);
 const unpairing = ref(false);
 const unpairError = ref("");
 const toastError = ref("");
@@ -61,6 +80,21 @@ const nowTick = ref(Date.now());
 let ticker: number | undefined;
 
 const builtinApiBase = "https://mornheisland.heycrab.xyz/api";
+
+const navItems = computed(() => [
+  { key: "general" as Section, label: t.value("desktop.settings.navGeneral"), icon: SettingOutlined },
+  { key: "display" as Section, label: t.value("desktop.settings.navDisplay"), icon: DesktopOutlined },
+  { key: "console" as Section, label: t.value("desktop.settings.navConsole"), icon: CloudServerOutlined },
+  { key: "server" as Section, label: t.value("desktop.settings.navServer"), icon: ApiOutlined },
+  { key: "about" as Section, label: t.value("desktop.settings.navAbout"), icon: InfoCircleOutlined },
+]);
+const currentNav = computed(() => navItems.value.find((n) => n.key === section.value) || navItems.value[0]);
+
+const langOptions = computed(() => [
+  { label: "简体中文", value: "zh-CN" },
+  { label: "繁體中文", value: "zh-TW" },
+  { label: "English", value: "en" },
+]);
 
 const syncLabel = computed(() => {
   if (!hasToken.value) return t.value("desktop.settings.unbound");
@@ -93,6 +127,7 @@ function flashSaved() {
 
 function collectSettings(): LocalSettings {
   const s: LocalSettings = {
+    ...baseSettings.value,
     language: form.language,
     hideStatusDot: form.hideStatusDot,
     apiBaseUrl: form.apiBase.trim(),
@@ -106,6 +141,7 @@ async function applyLocal(): Promise<void> {
   try {
     const s = collectSettings();
     await cmd("local_settings_set", { settings: s });
+    baseSettings.value = { ...s };
     await emitSettingsChanged(s);
     flashSaved();
   } catch (e) {
@@ -176,6 +212,7 @@ async function refreshInfo() {
     const info = await cmd<BootstrapInfo>("bootstrap");
     boot.value = info;
     const ls: any = info.localSettings || {};
+    baseSettings.value = { ...ls };
     const active = typeof document !== "undefined" ? document.activeElement : null;
     const typing = !!active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
     if (!typing) {
@@ -186,6 +223,7 @@ async function refreshInfo() {
       }
       form.hideStatusDot = !!ls.hideStatusDot;
       form.apiBase = String(ls.apiBaseUrl || "");
+      consoleDraft.value = String(ls.consoleBaseUrl || "");
     }
     hasToken.value = !!info.hasToken;
     const st: any = info.state && typeof info.state === "object" ? info.state : {};
@@ -202,6 +240,7 @@ async function refreshInfo() {
     autostart.value = await cmd<boolean>("autostart_get");
   } catch {}
   await refreshMonitors();
+  void refreshPin();
 }
 
 async function loadLogs() {
@@ -232,9 +271,79 @@ async function reloadBoard() {
   }
 }
 
-function askUnpair() {
-  unpairError.value = "";
-  confirmUnpair.value = true;
+// ───────────── 集控绑定 / 解绑（2026-12-19 21:32） ─────────────
+const pairOpen = ref(false);
+const pairCode = ref("");
+const pairName = ref("");
+const pairError = ref("");
+const pairing = ref(false);
+
+function formatCode(raw: string): string {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  return s.length > 4 ? `${s.slice(0, 4)}-${s.slice(4)}` : s;
+}
+function onPairCodeInput(e: Event): void {
+  const el = e.target as HTMLInputElement;
+  pairCode.value = formatCode(el.value);
+  if (el.value !== pairCode.value) el.value = pairCode.value;
+}
+function newInstallationId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch {}
+  return `inst-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+function pairErrorText(e: { status: number; code: string; message?: string }): string {
+  const code = e.code || "";
+  if (e.status === 429 || code === "too_many_attempts") return t.value("desktop.pair.errRate");
+  if (e.status === 409 || code === "installation_already_paired") return t.value("desktop.pair.errConflict");
+  if (code === "protocol_unsupported" || e.status === 426) return t.value("desktop.pair.errProtocol");
+  if (code === "class_missing") return t.value("desktop.pair.errClass");
+  if (e.status === 401 || e.status === 403 || e.status === 404) return t.value("desktop.pair.errServerOld");
+  if (e.message) return e.message;
+  if (e.status === 0) return t.value("desktop.pair.errNet");
+  return t.value("desktop.pair.errUnknown");
+}
+async function openPair(): Promise<void> {
+  pairError.value = "";
+  pairCode.value = "";
+  pairOpen.value = true;
+  await refreshInfo();
+}
+async function submitPair(): Promise<void> {
+  if (pairing.value) return;
+  pairError.value = "";
+  const code = formatCode(pairCode.value);
+  if (code.replace("-", "").length !== 8) {
+    pairError.value = t.value("desktop.pair.errEmpty");
+    return;
+  }
+  const name = (pairName.value.trim() || t.value("desktop.pair.nameDefault")).slice(0, 40);
+  pairing.value = true;
+  try {
+    // 安装标识沿用看板 state 里的（没有就生成并先写回 state），保证与看板窗口一致
+    const st: any = boot.value?.state && typeof boot.value.state === "object" ? { ...(boot.value.state as any) } : {};
+    let installation = typeof st.installationId === "string" ? st.installationId : "";
+    if (!installation) {
+      installation = newInstallationId();
+      try {
+        await cmd("save_state", { state: { ...st, installationId: installation } });
+      } catch {}
+    }
+    const r = await cmd<any>("pair_device", { code, name, installation });
+    if (!r || !r.deviceToken) throw { status: 0, error: "bad_response", message: "" };
+    await cmd("save_device_token", { token: r.deviceToken });
+    pairOpen.value = false;
+    try {
+      await cmd("reload_main");
+    } catch {}
+    await refreshInfo();
+  } catch (e) {
+    const be = toBridgeError(e);
+    pairError.value = be.code === "bad_response" ? t.value("desktop.pair.errUnknown") : pairErrorText(be);
+  } finally {
+    pairing.value = false;
+  }
 }
 
 async function doUnpair() {
@@ -243,7 +352,6 @@ async function doUnpair() {
   unpairError.value = "";
   try {
     await cmd("unpair");
-    confirmUnpair.value = false;
     try {
       await cmd("reload_main");
     } catch {}
@@ -252,6 +360,115 @@ async function doUnpair() {
     unpairError.value = t.value("desktop.settings.unpairFailed", { msg: toBridgeError(e).message });
   } finally {
     unpairing.value = false;
+  }
+}
+
+function askUnpair() {
+  unpairError.value = "";
+  Modal.confirm({
+    title: t.value("desktop.settings.unpair"),
+    content: t.value("desktop.settings.unpairConfirm"),
+    okText: t.value("desktop.settings.unpairConfirmOk"),
+    cancelText: t.value("desktop.settings.cancel"),
+    okType: "danger",
+    centered: true,
+    onOk: () => doUnpair(),
+  });
+}
+
+// ───────────── 扫码通知：管理二级密码 + 控制台地址（2026-12-19 21:34） ─────────────
+const pinSet = ref(false);
+const pinErr = ref("");
+const pinEditing = ref(false);
+const pinCurrent = ref("");
+const pinNew = ref("");
+const pinMsg = ref("");
+const pinSaving = ref(false);
+const consoleDraft = ref("");
+
+const notifyKey = computed(() => {
+  const lb: any = baseSettings.value.localBoard;
+  return lb && typeof lb.notifyKey === "string" ? lb.notifyKey : "";
+});
+
+async function refreshPin(): Promise<void> {
+  const key = notifyKey.value;
+  if (!key) {
+    pinSet.value = false;
+    return;
+  }
+  try {
+    const r = await cmd<any>("board_notify_channel", {
+      body: {
+        key,
+        name: device.value?.name || "莫宁岛看板",
+        className: device.value?.className || "",
+        classCode: device.value?.classCode || "",
+        bound: hasToken.value,
+        classId: hasToken.value ? String(device.value?.classId || "") : "",
+      },
+    });
+    pinSet.value = !!(r && r.data && r.data.pinSet);
+    pinErr.value = "";
+  } catch (e) {
+    pinErr.value = toBridgeError(e).message || "network";
+  }
+}
+
+function openPinEdit(): void {
+  pinEditing.value = true;
+  pinCurrent.value = "";
+  pinNew.value = "";
+  pinMsg.value = "";
+}
+function cancelPinEdit(): void {
+  pinEditing.value = false;
+  pinCurrent.value = "";
+  pinNew.value = "";
+  pinMsg.value = "";
+}
+
+async function savePin(clear = false): Promise<void> {
+  if (pinSaving.value) return;
+  pinMsg.value = "";
+  const key = notifyKey.value;
+  if (!key) return;
+  const newPin = clear ? "" : pinNew.value.trim();
+  if (!clear && !/^[A-Za-z0-9]{4,12}$/.test(newPin)) {
+    pinMsg.value = t.value("desktop.settings.pinRule");
+    return;
+  }
+  pinSaving.value = true;
+  try {
+    const body: Record<string, unknown> = { key, newPin };
+    if (pinSet.value) body.currentPin = pinCurrent.value.trim();
+    const r = await cmd<any>("board_notify_pin", { body });
+    pinSet.value = !!(r && r.data && r.data.pinSet);
+    pinEditing.value = false;
+    pinCurrent.value = "";
+    pinNew.value = "";
+    showToast(pinSet.value ? t.value("desktop.settings.pinSaved") : t.value("desktop.settings.pinCleared"));
+  } catch (e) {
+    pinMsg.value = toBridgeError(e).message || t.value("desktop.settings.pinSaveFail");
+  } finally {
+    pinSaving.value = false;
+  }
+}
+
+async function saveConsoleUrl(): Promise<void> {
+  const v = consoleDraft.value.trim().replace(/\/+$/, "");
+  if (v && !/^https?:\/\//i.test(v)) {
+    showToast(t.value("desktop.settings.consoleUrlInvalid"));
+    return;
+  }
+  const next: LocalSettings = { ...baseSettings.value, consoleBaseUrl: v };
+  try {
+    await cmd("local_settings_set", { settings: next });
+    baseSettings.value = { ...next };
+    await emitSettingsChanged(next);
+    flashSaved();
+  } catch (e) {
+    showToast(t.value("desktop.settings.saveFailed", { msg: toBridgeError(e).message }));
   }
 }
 
@@ -274,9 +491,9 @@ function formatTime(iso: string | null | undefined): string {
   }
 }
 
-watch(tab, (v) => {
-  if (v === "device") void refreshInfo();
+watch(section, (v) => {
   if (v === "about") void loadLogs();
+  if (v === "console") void refreshInfo();
 });
 
 function onWindowFocus() {
@@ -285,6 +502,13 @@ function onWindowFocus() {
 
 onMounted(async () => {
   await refreshInfo();
+  unSettings = await onSettingsChanged((s) => {
+    // 看板窗口改了本地配置：只更新底稿，不覆盖本窗口表单里正在编辑的字段
+    if (s && typeof s === "object") {
+      baseSettings.value = { ...s };
+      void refreshPin();
+    }
+  });
   ticker = window.setInterval(() => {
     nowTick.value = Date.now();
   }, 5000);
@@ -292,6 +516,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  if (unSettings) unSettings();
   if (ticker !== undefined) clearInterval(ticker);
   if (flashTimer !== undefined) clearTimeout(flashTimer);
   if (toastTimer !== undefined) clearTimeout(toastTimer);
@@ -300,253 +525,301 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="st-root">
-    <div class="st-glow st-glow-a"></div>
-    <div class="st-glow st-glow-b"></div>
-
-    <div class="st-wrap">
-      <header class="st-head">
-        <div class="st-brand">
-          <img class="st-logo" :src="logoUrl" alt="MornheIsland" draggable="false" />
-          <div>
-            <div class="st-title">{{ t("desktop.settings.title") }}</div>
-            <div class="st-sub">MornheIsland Board</div>
-          </div>
-        </div>
-        <div class="st-ver" v-if="boot">v{{ boot.appVersion }}</div>
-      </header>
-
-      <nav class="st-tabs">
-        <button type="button" class="st-tab" :class="{ active: tab === 'display' }" @click="tab = 'display'">
-          <span class="ti">◐</span>{{ t("desktop.settings.display") }}
-        </button>
-        <button type="button" class="st-tab" :class="{ active: tab === 'device' }" @click="tab = 'device'">
-          <span class="ti">▣</span>{{ t("desktop.settings.device") }}
-        </button>
-        <button type="button" class="st-tab" :class="{ active: tab === 'about' }" @click="tab = 'about'">
-          <span class="ti">ⓘ</span>{{ t("desktop.settings.about") }}
-        </button>
-      </nav>
-
-      <main class="st-body">
-        <!-- 显示 -->
-        <section v-if="tab === 'display'" class="st-pane">
-          <div class="card">
-            <div class="row">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.fullscreen") }}</div>
-                <div class="row-hint">{{ t("desktop.settings.fullscreenHint") }}</div>
-              </div>
-              <div class="row-ctrl">
-                <label class="switch">
-                  <input type="checkbox" :checked="fullscreen" :disabled="fsBusy" @change="toggleFullscreen" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.monitor") }}</div>
-                <div class="row-hint">{{ t("desktop.settings.monitorHint") }}</div>
-              </div>
-              <div class="row-ctrl monitor-ctrl">
-                <select class="st-select" v-model.number="form.monitorIndex" @change="onMonitorChange">
-                  <option v-for="m in monitors" :key="m.index" :value="m.index">{{ monitorOptions[m.index] || m.name }}</option>
-                  <option v-if="!monitors.length" :value="null">—</option>
-                </select>
-                <button type="button" class="btn btn-ghost btn-sm" @click="refreshMonitors">{{ t("desktop.settings.monitorRefresh") }}</button>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.autostart") }}</div>
-                <div class="row-hint">{{ t("desktop.settings.autostartHint") }}</div>
-              </div>
-              <div class="row-ctrl">
-                <label class="switch">
-                  <input type="checkbox" v-model="autostart" @change="onAutostartChange" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.hideStatusDot") }}</div>
-                <div class="row-hint">{{ t("desktop.settings.hideStatusDotHint") }}</div>
-              </div>
-              <div class="row-ctrl">
-                <label class="switch">
-                  <input type="checkbox" v-model="form.hideStatusDot" @change="applyLocal" />
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.language") }}</div>
-              </div>
-              <div class="row-ctrl">
-                <div class="seg">
-                  <button
-                    v-for="l in LANGS"
-                    :key="l.value"
-                    type="button"
-                    class="seg-btn"
-                    :class="{ active: form.language === l.value }"
-                    @click="pickLanguage(l.value)"
-                  >
-                    {{ l.label }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="row row-col">
-              <div class="row-main">
-                <div class="row-title">{{ t("desktop.settings.apiBase") }}</div>
-                <div class="row-hint">{{ t("desktop.settings.apiBaseHint", { url: builtinApiBase }) }}</div>
-              </div>
-              <div class="row-wide">
-                <input
-                  class="st-input"
-                  type="url"
-                  v-model="form.apiBase"
-                  :placeholder="builtinApiBase"
-                  spellcheck="false"
-                  autocomplete="off"
-                  @change="applyLocal"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div class="save-line">
-            <span v-if="savedFlash" class="saved-ok">✓ {{ t("desktop.settings.saved") }}</span>
-            <span v-if="saveError" class="saved-err">{{ saveError }}</span>
-            <button type="button" class="btn btn-primary" @click="applyLocal">{{ t("desktop.settings.saveAndApply") }}</button>
-          </div>
-          <p class="edit-hint">{{ t("desktop.settings.editHint") }}</p>
-        </section>
-
-        <!-- 设备 -->
-        <section v-else-if="tab === 'device'" class="st-pane">
-          <div v-if="!hasToken" class="empty-card">
-            <div class="empty-icon">○</div>
-            <p class="empty-text">{{ t("desktop.settings.unbound") }}</p>
-            <button type="button" class="btn btn-primary" @click="openBoard">{{ t("desktop.settings.openBoard") }}</button>
-          </div>
-          <template v-else>
-            <div class="card">
-              <div class="card-title">{{ t("desktop.settings.deviceInfo") }}</div>
-              <dl class="info-grid">
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.deviceName") }}</dt>
-                  <dd>{{ device?.name || "—" }}</dd>
-                </div>
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.className") }}</dt>
-                  <dd>
-                    {{ device?.className || "—" }}
-                    <span v-if="device?.orgName" class="muted">· {{ device.orgName }}</span>
-                  </dd>
-                </div>
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.boardDeviceId") }}</dt>
-                  <dd class="mono">{{ device?.boardDeviceId || "—" }}</dd>
-                </div>
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.configRevision") }}</dt>
-                  <dd class="mono">{{ configRevision ?? "—" }}</dd>
-                </div>
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.syncState") }}</dt>
-                  <dd>
-                    <span class="state-pill" :class="{ ok: syncOk }">{{ syncLabel }}</span>
-                  </dd>
-                </div>
-                <div class="info-item">
-                  <dt>{{ t("desktop.settings.lastSync") }}</dt>
-                  <dd class="mono">{{ formatTime(lastSyncAt) }}</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div class="device-actions">
-              <button type="button" class="btn btn-ghost" @click="openBoard">{{ t("desktop.settings.openBoard") }}</button>
-              <button type="button" class="btn btn-ghost" @click="reloadBoard">{{ t("desktop.settings.reloadBoard") }}</button>
-              <button type="button" class="btn btn-danger" @click="askUnpair">{{ t("desktop.settings.unpair") }}</button>
-            </div>
-          </template>
-        </section>
-
-        <!-- 关于 -->
-        <section v-else class="st-pane">
-          <div class="card">
-            <div class="card-title">{{ t("desktop.settings.about") }}</div>
-            <dl class="info-grid">
-              <div class="info-item">
-                <dt>{{ t("desktop.settings.version") }}</dt>
-                <dd class="mono">{{ boot?.appVersion || "—" }}</dd>
-              </div>
-              <div class="info-item">
-                <dt>{{ t("desktop.settings.server") }}</dt>
-                <dd class="mono">{{ boot?.apiBase || "—" }}</dd>
-              </div>
-              <div class="info-item">
-                <dt>{{ t("desktop.settings.protocol") }}</dt>
-                <dd>{{ t("desktop.settings.protocolValue") }}</dd>
-              </div>
-              <div class="info-item">
-                <dt>{{ t("desktop.settings.dataDir") }}</dt>
-                <dd class="mono small">{{ boot?.dataDir || "—" }}</dd>
-              </div>
-            </dl>
-            <p class="about-line">{{ t("desktop.settings.aboutText") }}</p>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title">{{ t("desktop.settings.logs") }}</div>
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="logsLoading" @click="loadLogs">
-                {{ logsLoading ? "…" : t("desktop.settings.refresh") }}
-              </button>
-            </div>
-            <div v-if="!logs.length" class="logs-empty">{{ t("desktop.settings.logsEmpty") }}</div>
-            <pre v-else class="logs-box">{{ logs.join("\n") }}</pre>
-          </div>
-        </section>
-      </main>
-    </div>
-
-    <!-- 解绑确认 -->
-    <div v-if="confirmUnpair" class="modal-mask" @click.self="confirmUnpair = false">
-      <div class="modal-card" role="dialog" aria-modal="true">
-        <h3>{{ t("desktop.settings.unpair") }}</h3>
-        <p>{{ t("desktop.settings.unpairConfirm") }}</p>
-        <p v-if="unpairError" class="modal-err">{{ unpairError }}</p>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" :disabled="unpairing" @click="confirmUnpair = false">
-            {{ t("desktop.common.cancel") }}
-          </button>
-          <button type="button" class="btn btn-danger" :disabled="unpairing" @click="doUnpair">
-            {{ t("desktop.settings.unpairConfirmOk") }}
-          </button>
+  <div class="st">
+    <aside class="st-side">
+      <div class="st-brand">
+        <img :src="logoUrl" class="st-logo" alt="" draggable="false" />
+        <div class="st-brand-txt">
+          <div class="st-brand-name">{{ t("desktop.settings.appName") }}</div>
+          <div class="st-brand-sub">MORNHEISLAND BOARD</div>
         </div>
       </div>
-    </div>
+      <nav class="st-nav">
+        <button
+          v-for="n in navItems"
+          :key="n.key"
+          type="button"
+          class="st-nav-item"
+          :class="{ on: section === n.key }"
+          @click="section = n.key"
+        >
+          <component :is="n.icon" />
+          <span>{{ n.label }}</span>
+        </button>
+      </nav>
+      <div class="st-side-foot">v{{ boot?.appVersion || "0.1.0" }} · MornheIsland Board</div>
+    </aside>
 
-    <!-- 轻提示 -->
-    <div v-if="toastError" class="st-toast">{{ toastError }}</div>
+    <main class="st-main">
+      <header class="st-head">
+        <div class="st-head-title">{{ currentNav.label }}</div>
+        <div class="st-head-right">
+          <transition name="stf">
+            <span v-if="savedFlash" class="st-flash"><CheckOutlined /> {{ t("desktop.settings.saved") }}</span>
+          </transition>
+          <span v-if="toastError" class="st-toast">{{ toastError }}</span>
+          <span v-if="saveError" class="st-toast">{{ saveError }}</span>
+          <a-button size="small" @click="openBoard">{{ t("desktop.settings.openBoard") }}</a-button>
+        </div>
+      </header>
+
+      <div class="st-body">
+        <!-- 通用 -->
+        <template v-if="section === 'general'">
+          <div class="st-card">
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.language") }}</div>
+                <div class="st-h">{{ t("desktop.settings.languageHint") }}</div>
+              </div>
+              <a-segmented :value="form.language" :options="langOptions" @change="(v: any) => pickLanguage(v)" />
+            </div>
+            <div class="st-sep" />
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.autostart") }}</div>
+                <div class="st-h">{{ t("desktop.settings.autostartHint") }}</div>
+              </div>
+              <a-switch v-model:checked="autostart" @change="onAutostartChange" />
+            </div>
+            <div class="st-sep" />
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.hideStatusDot") }}</div>
+                <div class="st-h">{{ t("desktop.settings.hideStatusDotHint") }}</div>
+              </div>
+              <a-switch v-model:checked="form.hideStatusDot" @change="applyLocal" />
+            </div>
+          </div>
+          <div class="st-tip">{{ t("desktop.settings.editHint") }}</div>
+        </template>
+
+        <!-- 显示 -->
+        <template v-else-if="section === 'display'">
+          <div class="st-card">
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.fullscreen") }}</div>
+                <div class="st-h">{{ t("desktop.settings.fullscreenHint") }}</div>
+              </div>
+              <a-switch :checked="fullscreen" :loading="fsBusy" @change="toggleFullscreen" />
+            </div>
+            <div class="st-sep" />
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.monitor") }}</div>
+                <div class="st-h">{{ t("desktop.settings.monitorHint") }}</div>
+              </div>
+              <div class="st-mon">
+                <a-select
+                  v-model:value="form.monitorIndex"
+                  class="st-mon-select"
+                  :options="monitors.map((m, i) => ({ label: monitorOptions[i], value: m.index }))"
+                  @change="onMonitorChange"
+                />
+                <a-button size="small" @click="refreshMonitors"><ReloadOutlined /></a-button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- 集控与通知 -->
+        <template v-else-if="section === 'console'">
+          <div class="st-card">
+            <div class="st-card-title">{{ t("desktop.settings.bindTitle") }}</div>
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">
+                  <span class="st-dot" :class="hasToken ? 'on' : 'off'" />
+                  {{ hasToken ? t("desktop.settings.bindBound") : t("desktop.settings.unbound") }}
+                </div>
+                <div class="st-h">
+                  <template v-if="hasToken">
+                    {{ device?.name || "—" }}<template v-if="device?.className"> · {{ device.className }}</template>
+                    <template v-if="device?.classCode"> · {{ device.classCode }}</template>
+                  </template>
+                  <template v-else>{{ t("desktop.settings.bindHint") }}</template>
+                </div>
+              </div>
+              <div class="st-actions">
+                <a-button v-if="!hasToken" type="primary" @click="openPair">{{ t("desktop.settings.bindNow") }}</a-button>
+                <a-button v-else danger :loading="unpairing" @click="askUnpair">{{ t("desktop.settings.unpair") }}</a-button>
+              </div>
+            </div>
+            <div v-if="unpairError" class="st-warn">{{ unpairError }}</div>
+            <div v-if="!hasToken && pairOpen" class="st-pair">
+              <div class="st-h">{{ t("desktop.settings.pairSub") }}</div>
+              <div class="st-pair-row">
+                <a-input
+                  :value="pairCode"
+                  size="large"
+                  class="st-pair-code"
+                  :placeholder="t('desktop.settings.pairCodePh')"
+                  :maxlength="9"
+                  @input="onPairCodeInput"
+                />
+                <a-input
+                  v-model:value="pairName"
+                  size="large"
+                  :placeholder="t('desktop.settings.pairNamePh')"
+                  :maxlength="40"
+                  @press-enter="submitPair"
+                />
+              </div>
+              <div v-if="pairError" class="st-warn">{{ pairError }}</div>
+              <div class="st-actions">
+                <a-button @click="pairOpen = false">{{ t("desktop.settings.cancel") }}</a-button>
+                <a-button type="primary" :loading="pairing" @click="submitPair">{{ t("desktop.settings.pairGo") }}</a-button>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-card">
+            <div class="st-card-title">{{ t("desktop.settings.notifyTitle") }}</div>
+            <div class="st-h">{{ t("desktop.settings.notifyDesc") }}</div>
+            <div class="st-row st-row--top">
+              <div class="st-row-txt">
+                <div class="st-l">
+                  <span class="st-dot" :class="pinSet ? 'on' : 'off'" />
+                  {{ t("desktop.settings.pinTitle") }}
+                  <span class="st-pill">{{ pinSet ? t("desktop.settings.pinSetYes") : t("desktop.settings.pinSetNo") }}</span>
+                </div>
+                <div class="st-h">{{ t("desktop.settings.pinHint") }}</div>
+                <div v-if="pinErr" class="st-warn">{{ pinErr }}</div>
+                <div v-if="pinEditing" class="st-pin-form">
+                  <a-input-password
+                    v-if="pinSet"
+                    v-model:value="pinCurrent"
+                    :placeholder="t('desktop.settings.pinCurrentPh')"
+                    :maxlength="12"
+                    autocomplete="off"
+                  />
+                  <a-input-password
+                    v-model:value="pinNew"
+                    :placeholder="pinSet ? t('desktop.settings.pinNewPh') : t('desktop.settings.pinSetPh')"
+                    :maxlength="12"
+                    autocomplete="off"
+                    @press-enter="savePin(false)"
+                  />
+                  <div v-if="pinMsg" class="st-warn">{{ pinMsg }}</div>
+                  <div class="st-actions">
+                    <a-button @click="cancelPinEdit">{{ t("desktop.settings.cancel") }}</a-button>
+                    <a-button v-if="pinSet" danger :loading="pinSaving" @click="savePin(true)">{{ t("desktop.settings.pinClear") }}</a-button>
+                    <a-button type="primary" :loading="pinSaving" @click="savePin(false)">{{ t("desktop.settings.save") }}</a-button>
+                  </div>
+                  <div class="st-h">{{ pinSet ? t("desktop.settings.pinEditHint") : t("desktop.settings.pinRule") }}</div>
+                </div>
+              </div>
+              <div v-if="!pinEditing" class="st-actions">
+                <a-button @click="openPinEdit">{{ pinSet ? t("desktop.settings.pinChange") : t("desktop.settings.pinSetBtn") }}</a-button>
+              </div>
+            </div>
+            <div class="st-sep" />
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.consoleUrl") }}</div>
+                <div class="st-h">{{ t("desktop.settings.consoleUrlHint") }}</div>
+              </div>
+              <a-input
+                v-model:value="consoleDraft"
+                class="st-url-input"
+                :placeholder="'http://localhost:6003'"
+                @blur="saveConsoleUrl"
+                @press-enter="saveConsoleUrl"
+              />
+            </div>
+          </div>
+        </template>
+
+        <!-- 服务器 -->
+        <template v-else-if="section === 'server'">
+          <div class="st-card">
+            <div class="st-row st-row--top">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.apiBase") }}</div>
+                <div class="st-h">{{ t("desktop.settings.apiBaseHint", { url: builtinApiBase }) }}</div>
+              </div>
+              <a-input v-model:value="form.apiBase" class="st-url-input" :placeholder="builtinApiBase" @press-enter="applyLocal" />
+            </div>
+            <div class="st-actions st-actions--end">
+              <a-button type="primary" @click="applyLocal">{{ t("desktop.settings.saveAndApply") }}</a-button>
+            </div>
+          </div>
+          <div class="st-tip">{{ t("desktop.settings.serverHint") }}</div>
+        </template>
+
+        <!-- 关于 -->
+        <template v-else-if="section === 'about'">
+          <div class="st-card">
+            <div class="st-about-head">
+              <img :src="logoUrl" class="st-about-logo" alt="" draggable="false" />
+              <div>
+                <div class="st-about-name">{{ t("desktop.settings.appName") }}</div>
+                <div class="st-about-sub">{{ t("desktop.settings.aboutText") }}</div>
+              </div>
+              <div class="st-about-ver">v{{ boot?.appVersion || "—" }}</div>
+            </div>
+            <div class="st-sep" />
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.version") }}</div>
+              <div class="st-v">{{ boot?.appVersion || "—" }} · {{ boot?.platform || "—" }}</div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.syncState") }}</div>
+              <div class="st-v">
+                <span class="st-dot" :class="syncOk ? 'on' : 'off'" /> {{ syncLabel }}
+                <template v-if="hasToken"> · {{ t("desktop.settings.lastSync") }} {{ formatTime(lastSyncAt) }}</template>
+              </div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.configRevision") }}</div>
+              <div class="st-v">{{ configRevision == null ? "—" : configRevision }}</div>
+            </div>
+            <div class="st-kv" v-if="hasToken">
+              <div class="st-k">{{ t("desktop.settings.deviceName") }}</div>
+              <div class="st-v">{{ device?.name || "—" }}</div>
+            </div>
+            <div class="st-kv" v-if="hasToken">
+              <div class="st-k">{{ t("desktop.settings.className") }}</div>
+              <div class="st-v">{{ device?.className || "—" }}<template v-if="device?.classCode"> · {{ device.classCode }}</template></div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.boardDeviceId") }}</div>
+              <div class="st-v st-mono">{{ device?.boardDeviceId || "—" }}</div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.dataDir") }}</div>
+              <div class="st-v st-mono">{{ boot?.dataDir || "—" }}</div>
+            </div>
+            <div class="st-actions">
+              <a-button @click="openBoard">{{ t("desktop.settings.openBoard") }}</a-button>
+              <a-button @click="reloadBoard"><ReloadOutlined /> {{ t("desktop.settings.reloadBoard") }}</a-button>
+              <a-button @click="loadLogs" :loading="logsLoading"><ReloadOutlined /> {{ t("desktop.settings.refresh") }}</a-button>
+            </div>
+          </div>
+          <div class="st-card">
+            <div class="st-card-title">{{ t("desktop.settings.logs") }}</div>
+            <div v-if="logsLoading" class="st-h">…</div>
+            <div v-else-if="!logs.length" class="st-h">{{ t("desktop.settings.logsEmpty") }}</div>
+            <pre v-else class="st-logs">{{ logs.join("\n") }}</pre>
+          </div>
+        </template>
+      </div>
+    </main>
   </div>
 </template>
 
 <style>
+/* （2026-12-19 21:30）设置窗口样式：浅色 + 左侧导航（antdv 控件 + 手写布局） */
 :root {
-  color-scheme: dark;
+  --st-bg: #f6f3ec;
+  --st-side: #f0ece1;
+  --st-card: #fffdf8;
+  --st-line: rgba(27, 26, 23, 0.09);
+  --st-text: #1b1a17;
+  --st-text-2: #6f6a5f;
+  --st-text-3: #a49c8c;
+  --st-accent: #e8590c;
 }
 html,
 body,
@@ -554,532 +827,344 @@ body,
   height: 100%;
   margin: 0;
 }
-* {
-  box-sizing: border-box;
-}
 body {
-  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+  background: var(--st-bg);
+  color: var(--st-text);
+  font-family: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
-  background: #0a1018;
-  color: #eef4fb;
-  user-select: none;
 }
-button,
-input,
-select {
-  font-family: inherit;
-}
-
-.st-root {
-  position: relative;
-  height: 100vh;
-  overflow: auto;
-  background: #0a1018;
-  color: #eef4fb;
-}
-.st-glow {
-  position: fixed;
-  pointer-events: none;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.45;
-}
-.st-glow-a {
-  width: 520px;
-  height: 520px;
-  left: -140px;
-  top: -180px;
-  background: #1f5fbf;
-}
-.st-glow-b {
-  width: 460px;
-  height: 460px;
-  right: -120px;
-  bottom: -160px;
-  background: #0f766e;
-}
-.st-wrap {
-  position: relative;
-  width: min(760px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 28px 0 36px;
-}
-.st-head {
+.st {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--st-bg);
+}
+.st-side {
+  width: 190px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px 12px;
+  background: var(--st-side);
+  border-right: 1px solid var(--st-line);
 }
 .st-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 2px 6px 16px;
 }
 .st-logo {
-  width: 40px;
-  height: 40px;
-  display: block;
-  border-radius: 12px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
-}
-.st-title {
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  line-height: 1.25;
-}
-.st-sub {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(238, 244, 251, 0.42);
-  margin-top: 2px;
-}
-.st-ver {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(238, 244, 251, 0.6);
-  font-variant-numeric: tabular-nums;
-}
-
-.st-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  margin-bottom: 18px;
-}
-.st-tab {
-  flex: 1;
-  height: 38px;
-  border: 0;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  background: transparent;
-  color: rgba(238, 244, 251, 0.62);
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  transition: all 0.15s;
+  display: block;
 }
-.st-tab .ti {
-  font-size: 13px;
-  opacity: 0.8;
+.st-brand-name {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: nowrap;
 }
-.st-tab:hover {
-  color: #eef4fb;
-  background: rgba(255, 255, 255, 0.05);
+.st-brand-sub {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--st-text-3);
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
-.st-tab.active {
-  background: rgba(74, 155, 255, 0.2);
-  color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(74, 155, 255, 0.38);
-}
-
-.card {
-  background: rgba(17, 26, 39, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 16px;
-  padding: 8px 22px;
-  margin-bottom: 14px;
-  backdrop-filter: blur(14px);
-}
-.card-title {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: rgba(238, 244, 251, 0.6);
-  margin: 14px 0 4px;
-}
-.card-head {
+.st-nav {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-right: -6px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 15px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.row:last-child {
-  border-bottom: 0;
-}
-.row-col {
   flex-direction: column;
-  align-items: stretch;
+  gap: 2px;
+  margin-top: 4px;
+}
+.st-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--st-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.st-nav-item .anticon {
+  font-size: 15px;
+  opacity: 0.75;
+}
+.st-nav-item:hover {
+  background: rgba(27, 26, 23, 0.055);
+}
+.st-nav-item.on {
+  background: var(--st-card);
+  color: var(--st-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(27, 26, 23, 0.06);
+}
+.st-nav-item.on .anticon {
+  opacity: 1;
+}
+.st-side-foot {
+  margin-top: auto;
+  padding: 8px 8px 2px;
+  font-size: 11px;
+  color: var(--st-text-3);
+  line-height: 1.5;
+}
+.st-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 26px 10px;
+}
+.st-head-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.st-head-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
-.row-main {
+.st-flash {
+  color: #2ba36b;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.st-toast {
+  color: #c25e00;
+  font-size: 12px;
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 26px 30px;
+}
+.st-card {
+  background: var(--st-card);
+  border: 1px solid var(--st-line);
+  border-radius: 14px;
+  padding: 4px 18px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 2px rgba(27, 26, 23, 0.03);
+}
+.st-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 14px 0 4px;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 13px 0;
+}
+.st-row--top {
+  align-items: flex-start;
+}
+.st-row-txt {
+  flex: 1;
   min-width: 0;
 }
-.row-title {
-  font-size: 14px;
-  font-weight: 550;
-  color: #eef4fb;
-  line-height: 1.4;
+.st-l {
+  font-size: 13.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
-.row-hint {
+.st-h {
   font-size: 12px;
+  color: var(--st-text-2);
   line-height: 1.55;
-  color: rgba(238, 244, 251, 0.46);
   margin-top: 3px;
 }
-.row-ctrl {
-  flex-shrink: 0;
+.st-sep {
+  height: 1px;
+  background: var(--st-line);
+}
+.st-tip {
+  font-size: 12px;
+  color: var(--st-text-2);
+  line-height: 1.6;
+  padding: 2px 4px 0;
+}
+.st-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: none;
 }
-.monitor-ctrl {
-  max-width: 380px;
-}
-.row-wide {
-  width: 100%;
-}
-
-.st-select,
-.st-input {
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: #eef4fb;
-  font-size: 13px;
-  padding: 0 12px;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.st-select {
-  max-width: 300px;
-  cursor: pointer;
-}
-.st-select option {
-  background: #131c2a;
-  color: #eef4fb;
-}
-.st-input {
-  width: 100%;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-}
-.st-input:focus,
-.st-select:focus {
-  border-color: #5aa8ff;
-  box-shadow: 0 0 0 3px rgba(90, 168, 255, 0.16);
-}
-.st-input::placeholder {
-  color: rgba(238, 244, 251, 0.28);
-}
-
-.seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.seg-btn {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: rgba(238, 244, 251, 0.62);
-  font-size: 12.5px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-}
-.seg-btn:hover {
-  color: #fff;
-}
-.seg-btn.active {
-  background: rgba(74, 155, 255, 0.28);
-  color: #fff;
-}
-
-/* 开关 */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 44px;
-  height: 26px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.switch input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.slider {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 0.18s;
-}
-.slider::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  transition: transform 0.18s;
-}
-.switch input:checked + .slider {
-  background: #3b8ef3;
-}
-.switch input:checked + .slider::after {
-  transform: translateX(18px);
-}
-.switch input:disabled + .slider {
-  opacity: 0.55;
-}
-
-.btn {
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  font-size: 13.5px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: filter 0.15s, background 0.15s, border-color 0.15s;
-}
-.btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.btn-sm {
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.btn-primary {
-  background: linear-gradient(180deg, #4a9bff, #2b7ef0);
-  color: #fff;
-}
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.btn-ghost {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #eef4fb;
-}
-.btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.13);
-}
-.btn-danger {
-  background: rgba(224, 72, 62, 0.16);
-  border-color: rgba(224, 72, 62, 0.55);
-  color: #ffb3ae;
-}
-.btn-danger:hover:not(:disabled) {
-  background: rgba(224, 72, 62, 0.3);
-  color: #fff;
-}
-
-.save-line {
-  display: flex;
-  align-items: center;
+.st-actions--end {
   justify-content: flex-end;
-  gap: 12px;
-  min-height: 38px;
-  margin-top: 4px;
+  padding-top: 4px;
 }
-.saved-ok {
-  color: #7fe0a8;
-  font-size: 13px;
-}
-.saved-err {
-  color: #ffb3ae;
-  font-size: 13px;
-}
-.edit-hint {
+.st-warn {
   font-size: 12px;
-  line-height: 1.65;
-  color: rgba(238, 244, 251, 0.42);
-  margin: 10px 2px 0;
+  color: #b34a00;
+  background: #fff4e6;
+  border: 1px solid #ffd9b3;
+  border-radius: 8px;
+  padding: 5px 9px;
+  margin-top: 7px;
+  line-height: 1.5;
 }
-
-.device-actions {
+.st-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: #2ba36b;
+  box-shadow: 0 0 0 2px rgba(43, 163, 107, 0.18);
+}
+.st-dot.off {
+  background: #b3a98f;
+  box-shadow: 0 0 0 2px rgba(150, 140, 120, 0.16);
+}
+.st-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--st-text-2);
+  background: rgba(27, 26, 23, 0.06);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 2px;
+}
+.st-mon {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 28px;
-  margin: 4px 0 12px;
-}
-.info-item {
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-  min-width: 0;
-}
-.info-item dt {
-  font-size: 12px;
-  color: rgba(238, 244, 251, 0.46);
-  margin-bottom: 4px;
-}
-.info-item dd {
-  margin: 0;
-  font-size: 14px;
-  color: #eef4fb;
-  word-break: break-word;
-  line-height: 1.45;
-}
-.info-item dd.mono {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 12.5px;
-}
-.info-item dd.small {
-  font-size: 11.5px;
-  color: rgba(238, 244, 251, 0.75);
-}
-.muted {
-  color: rgba(238, 244, 251, 0.45);
-}
-.state-pill {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fbd38d;
 }
-.state-pill.ok {
-  background: rgba(52, 211, 153, 0.12);
-  border-color: rgba(52, 211, 153, 0.38);
-  color: #9af0c8;
+.st-mon-select {
+  min-width: 300px;
 }
-.about-line {
-  font-size: 12px;
-  color: rgba(238, 244, 251, 0.42);
-  margin: 4px 0 14px;
-  line-height: 1.6;
+.st-url-input,
+.st-pair-row input {
+  width: 320px;
 }
-
-.logs-box {
-  margin: 6px 0 14px;
-  max-height: 260px;
-  overflow: auto;
-  background: rgba(0, 0, 0, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+.st-pair {
+  margin-top: 10px;
+  padding: 12px;
   border-radius: 10px;
-  padding: 12px 14px;
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: rgba(230, 238, 248, 0.82);
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: text;
+  background: #faf7ef;
+  border: 1px solid var(--st-line);
 }
-.logs-empty {
-  font-size: 12.5px;
-  color: rgba(238, 244, 251, 0.4);
-  padding: 8px 0 16px;
+.st-pair-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
-
-.empty-card {
-  text-align: center;
-  padding: 56px 20px;
-  background: rgba(17, 26, 39, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 16px;
+.st-pair-code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.08em;
 }
-.empty-icon {
-  width: 54px;
-  height: 54px;
-  margin: 0 auto 14px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 28px;
-  color: rgba(238, 244, 251, 0.4);
-  border: 1px dashed rgba(255, 255, 255, 0.22);
+.st-pin-form {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
 }
-.empty-text {
-  color: rgba(238, 244, 251, 0.62);
-  font-size: 14px;
-  margin: 0 0 20px;
-}
-
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(4, 8, 14, 0.62);
-  backdrop-filter: blur(4px);
+.st-about-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 24px;
-  z-index: 30;
+  gap: 12px;
+  padding: 12px 0 6px;
 }
-.modal-card {
-  width: min(420px, 100%);
-  background: #131c2a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  padding: 24px 24px 20px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+.st-about-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  display: block;
 }
-.modal-card h3 {
-  margin: 0 0 10px;
-  font-size: 17px;
-  font-weight: 620;
+.st-about-name {
+  font-size: 16px;
+  font-weight: 700;
 }
-.modal-card p {
-  margin: 0 0 14px;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: rgba(238, 244, 251, 0.72);
+.st-about-sub {
+  font-size: 12px;
+  color: var(--st-text-2);
+  margin-top: 3px;
 }
-.modal-err {
-  color: #ffb3ae !important;
+.st-about-ver {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  color: var(--st-text-2);
+  background: rgba(27, 26, 23, 0.06);
+  border-radius: 999px;
+  padding: 3px 10px;
 }
-.modal-actions {
+.st-kv {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--st-line);
+  font-size: 12.5px;
 }
-
-.st-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
-  background: rgba(20, 28, 42, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #eef4fb;
-  font-size: 13px;
-  padding: 10px 16px;
+.st-kv:last-of-type {
+  border-bottom: 0;
+}
+.st-k {
+  flex: none;
+  width: 110px;
+  color: var(--st-text-2);
+}
+.st-v {
+  min-width: 0;
+  word-break: break-all;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.st-mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11.5px;
+}
+.st-logs {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding: 10px 12px;
   border-radius: 10px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  z-index: 40;
-  max-width: 90vw;
+  background: #1d1e22;
+  color: #e7e1d4;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.stf-enter-active,
+.stf-leave-active {
+  transition: opacity 0.2s;
+}
+.stf-enter-from,
+.stf-leave-to {
+  opacity: 0;
 }
 </style>

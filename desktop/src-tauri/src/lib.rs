@@ -126,6 +126,42 @@ async fn fetch_weather(app: AppHandle, location: String) -> Result<Value, ApiErr
     api::fetch_weather(&p, &location).await
 }
 
+// （2026-12-19 17:56）新看板 UI 用：天气城市搜索 / 必应每日一图 / 一言 / 扫码通知通道 + 轮询
+#[tauri::command]
+async fn weather_lookup(app: AppHandle, q: String) -> Result<Value, ApiErr> {
+    let p = p_of(&app);
+    api::weather_lookup(&p, &q).await
+}
+
+#[tauri::command]
+async fn bing_daily() -> Result<Value, ApiErr> {
+    api::bing_daily().await
+}
+
+#[tauri::command]
+async fn fetch_quote() -> Result<Value, ApiErr> {
+    api::fetch_quote().await
+}
+
+#[tauri::command]
+async fn board_notify_channel(app: AppHandle, body: Value) -> Result<Value, ApiErr> {
+    let p = p_of(&app);
+    api::board_notify_channel(&p, body).await
+}
+
+#[tauri::command]
+async fn board_notify_poll(app: AppHandle, key: String, after: String) -> Result<Value, ApiErr> {
+    let p = p_of(&app);
+    api::board_notify_poll(&p, &key, &after).await
+}
+
+/// （2026-12-19 20:15）看板扫码通知：设置 / 修改 / 清除「管理二级密码」（看板端调用）。
+#[tauri::command]
+async fn board_notify_pin(app: AppHandle, body: Value) -> Result<Value, ApiErr> {
+    let p = p_of(&app);
+    api::board_notify_pin(&p, body).await
+}
+
 // ───────────────────────── 本地缓存写入 ─────────────────────────
 
 #[tauri::command]
@@ -323,7 +359,13 @@ pub fn run() {
             pair_device,
             sync_board,
             fetch_weather,
-            write_cache,
+            weather_lookup,
+            bing_daily,
+            fetch_quote,
+  board_notify_channel,
+  board_notify_poll,
+  board_notify_pin,
+  write_cache,
             clear_caches,
             cache_asset,
             cleanup_assets,

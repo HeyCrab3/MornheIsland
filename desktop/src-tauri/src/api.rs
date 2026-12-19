@@ -144,17 +144,125 @@ pub async fn board_sync(p: &AppPaths, token: &str, body: Value) -> Result<Value,
     parse(resp).await
 }
 
-/// 天气：GET {origin}/api/v1/public/weather.json?location=...（公开端点）。
+/// 天气：GET {base}/v1/public/weather.json?location=...（公开端点）。
+/// （2026-12-19 17:55）改成直接用 apiBase（含 `/api` 或本地直连），之前固定拼 `{origin}/api/...` 在本地联调时打错地址。
 pub async fn fetch_weather(p: &AppPaths, location: &str) -> Result<Value, ApiErr> {
     let base = api_base(p);
-    let origin = origin_of(&base);
     let c = client_for(10)?;
-    let mut url = format!("{origin}/api/v1/public/weather.json");
+    let mut url = format!("{base}/v1/public/weather.json");
     let loc = location.trim();
     if !loc.is_empty() {
         url = format!("{url}?location={}", urlencoding(loc));
     }
     let resp = c.get(url).send().await.map_err(ApiErr::net)?;
+    parse(resp).await
+}
+
+/// （2026-12-19 17:55）天气城市搜索：GET {base}/v1/public/weather/lookup?q=济南（和风 GeoAPI 代理）。
+pub async fn weather_lookup(p: &AppPaths, q: &str) -> Result<Value, ApiErr> {
+    let base = api_base(p);
+    let c = client_for(10)?;
+    let url = format!("{base}/v1/public/weather/lookup?q={}", urlencoding(q.trim()));
+    let resp = c.get(url).send().await.map_err(ApiErr::net)?;
+    parse(resp).await
+}
+
+/// （2026-12-19 17:55）必应每日一图：取今天那张 + 版权信息（标题 / copyright / copyrightlink）。
+pub async fn bing_daily() -> Result<Value, ApiErr> {
+    let c = client_for(10)?;
+    let resp = c
+        .get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=zh-CN")
+        .send()
+        .await
+        .map_err(ApiErr::net)?;
+    let v = parse(resp).await?;
+    let img = v.pointer("/images/0").cloned().unwrap_or(Value::Null);
+    let raw_url = img.get("url").and_then(|x| x.as_str()).unwrap_or("");
+    if raw_url.is_empty() {
+        return Err(ApiErr::bad(502, "bing_empty", "必应每日一图暂时不可用"));
+    }
+    let url = if raw_url.starts_with("http") {
+        raw_url.to_string()
+    } else {
+        format!("https://www.bing.com{raw_url}")
+    };
+    // 大图：把 1920x1080 之类的尺寸段替换成 UHD，失败就用原图
+    let hd = regex_like_uhd(&url).unwrap_or(url);
+    Ok(serde_json::json!({
+        "url": hd,
+        "title": img.get("title").and_then(|x| x.as_str()).unwrap_or(""),
+        "copyright": img.get("copyright").and_then(|x| x.as_str()).unwrap_or(""),
+        "copyrightLink": img.get("copyrightlink").and_then(|x| x.as_str()).unwrap_or(""),
+        "date": img.get("startdate").and_then(|x| x.as_str()).unwrap_or(""),
+    }))
+}
+
+/// 把 Bing 壁纸 URL 的 `_1920x1080.jpg` 换成 `_UHD.jpg`（可选优化；解析不出就原样返回 None）
+fn regex_like_uhd(url: &str) -> Option<String> {
+    let idx = url.rfind("_1920x1080.jpg")?;
+    let mut out = String::with_capacity(url.len() + 8);
+    out.push_str(&url[..idx]);
+    out.push_str("_UHD.jpg");
+    out.push_str(&url[idx + "_1920x1080.jpg".len()..]);
+    Some(out)
+}
+
+/// （2026-12-19 17:55）一言：https://v1.hitokoto.cn （公开 API，Rust 侧取避免 CORS）。
+pub async fn fetch_quote() -> Result<Value, ApiErr> {
+    let c = client_for(8)?;
+    let resp = c
+        .get("https://v1.hitokoto.cn/?encode=json&charset=utf-8")
+        .send()
+        .await
+        .map_err(ApiErr::net)?;
+    let v = parse(resp).await?;
+    let text = v.get("hitokoto").and_then(|x| x.as_str()).unwrap_or("");
+    if text.is_empty() {
+        return Err(ApiErr::bad(502, "quote_empty", "一言暂时不可用"));
+    }
+    Ok(serde_json::json!({
+        "text": text,
+        "from": v.get("from").and_then(|x| x.as_str()).unwrap_or(""),
+        "who": v.get("from_who").and_then(|x| x.as_str()).unwrap_or(""),
+    }))
+}
+
+/// （2026-12-19 17:55）看板扫码通知：上报通道资料（名称 / 班级 / 是否已绑定集控）。
+pub async fn board_notify_channel(p: &AppPaths, body: Value) -> Result<Value, ApiErr> {
+    let base = api_base(p);
+    let c = client_for(8)?;
+    let resp = c
+        .post(format!("{base}/v1/board/notify/channel"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(ApiErr::net)?;
+    parse(resp).await
+}
+
+/// （2026-12-19 17:55）看板扫码通知：轮询新通知（after 为空只取游标，不回放历史）。
+pub async fn board_notify_poll(p: &AppPaths, key: &str, after: &str) -> Result<Value, ApiErr> {
+    let base = api_base(p);
+    let c = client_for(8)?;
+    let mut url = format!("{base}/v1/board/notify/poll?key={}", urlencoding(key));
+    if !after.is_empty() {
+        url.push_str(&format!("&after={}", urlencoding(after)));
+    }
+    let resp = c.get(url).send().await.map_err(ApiErr::net)?;
+    parse(resp).await
+}
+
+/// （2026-12-19 20:15）看板扫码通知：设置 / 修改 / 清除「管理二级密码」。
+/// body: { key, currentPin?, newPin }；newPin 为空字符串表示清除。返回 data.pinSet。
+pub async fn board_notify_pin(p: &AppPaths, body: Value) -> Result<Value, ApiErr> {
+    let base = api_base(p);
+    let c = client_for(8)?;
+    let resp = c
+        .post(format!("{base}/v1/board/notify/pin"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(ApiErr::net)?;
     parse(resp).await
 }
 

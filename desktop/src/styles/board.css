@@ -1,0 +1,70 @@
+/* （2026-12-19 19:45）新版桌面看板全局样式：Tailwind v4 + 「浅色纸面 / 极简排版 / 浮动岛」基调。
+   具体的主题变量与布局在 BoardApp.vue 的 scoped style 里；这里只管全局重置、字体与浮层。 */
+@import "tailwindcss";
+
+:root {
+  --font-ui: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI",
+    system-ui, -apple-system, sans-serif;
+  --font-num: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", var(--font-ui);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  background: #f5f4ef;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: #f6c453;
+  color: #1a1a1a;
+}
+
+/* 细滚动条（抽屉 / 课表列表） */
+.mi-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.mi-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 120, 0.35);
+  border-radius: 999px;
+}
+.mi-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* antd 浮层统一字体（Drawer / Modal / Tooltip / Message / Popconfirm） */
+.ant-drawer,
+.ant-modal,
+.ant-tooltip,
+.ant-message,
+.ant-popover,
+.ant-popconfirm {
+  font-family: var(--font-ui);
+}
+.ant-drawer-body {
+  padding: 14px 22px 22px;
+}
+.ant-modal-content {
+  border-radius: 22px !important;
+  padding: 22px 24px 20px !important;
+}
+.ant-drawer-content {
+  border-radius: 24px 0 0 24px;
+}

@@ -169,11 +169,16 @@
                 <el-radio-group v-model="draft.bgType" :disabled="isLocked('bgType')">
                   <el-radio-button value="gradient">{{ $t('pages.boards.extra.bgGradient') }}</el-radio-button>
                   <el-radio-button value="image">{{ $t('pages.boards.extra.bgImage') }}</el-radio-button>
+                  <!-- （2026-12-19 19:20）新版桌面看板支持「必应每日一图」背景 -->
+                  <el-radio-button value="bing">{{ $t('pages.boards.extra.bgBing') }}</el-radio-button>
                 </el-radio-group>
                 <span v-if="scope === 'school'" class="ml-3 text-xs text-gray-400">{{ $t('pages.boards.extra.bgPairLockHint') }}</span>
               </el-form-item>
-              <el-form-item :label="$t('pages.boards.extra.fBgValue')">
+              <el-form-item v-if="draft.bgType !== 'bing'" :label="$t('pages.boards.extra.fBgValue')">
                 <el-input v-model="draft.bgValue" :disabled="isLocked('bgType') || isLocked('bgValue')" :placeholder="$t('pages.boards.extra.bgValuePh')" />
+              </el-form-item>
+              <el-form-item v-if="draft.bgType === 'image'" :label="$t('pages.boards.extra.fBgCredit')">
+                <el-input v-model="draft.bgCredit" maxlength="200" :disabled="isLocked('bgCredit')" :placeholder="$t('pages.boards.extra.fBgCreditPh')" />
               </el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fTextShadow')">
                 <el-select v-model="draft.textShadow" class="!w-48" :disabled="isLocked('textShadow')">
@@ -187,8 +192,12 @@
               <el-divider content-position="left">{{ $t('pages.boards.extra.groupContent') }}</el-divider>
               <el-form-item :label="$t('pages.boards.extra.fShowClock')"><el-switch v-model="draft.showClock" :disabled="isLocked('showClock')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fShowSeconds')"><el-switch v-model="draft.showSeconds" :disabled="isLocked('showSeconds')" /></el-form-item>
+              <el-form-item :label="$t('pages.boards.extra.fShowDate')"><el-switch v-model="draft.showDate" :disabled="isLocked('showDate')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fShowSubject')"><el-switch v-model="draft.showSubject" :disabled="isLocked('showSubject')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fShowWeather')"><el-switch v-model="draft.showWeather" :disabled="isLocked('showWeather')" /></el-form-item>
+              <el-form-item :label="$t('pages.boards.extra.fShowTimetable')"><el-switch v-model="draft.showTimetable" :disabled="isLocked('showTimetable')" /></el-form-item>
+              <el-form-item :label="$t('pages.boards.extra.fShowQuote')"><el-switch v-model="draft.showQuote" :disabled="isLocked('showQuote')" /></el-form-item>
+              <el-form-item :label="$t('pages.boards.extra.fShowVersion')"><el-switch v-model="draft.showVersion" :disabled="isLocked('showVersion')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fShowNotice')"><el-switch v-model="draft.showNotice" :disabled="isLocked('showNotice')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fShowHints')"><el-switch v-model="draft.showHints" :disabled="isLocked('showHints')" /></el-form-item>
               <el-form-item :label="$t('pages.boards.extra.fWarningSpeed')">

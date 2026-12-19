@@ -1,4 +1,16 @@
 {
   // https://nuxt.com/docs/guide/concepts/typescript
-  "extends": "./.nuxt/tsconfig.json"
+  "extends": "./.nuxt/tsconfig.json",
+  // （2026-12-19 21:05）排除 Tauri 的 Rust 构建产物：desktop/src-tauri/target 里的
+  // tauri-codegen-assets/*.js 是压缩后的前端 bundle，会被 root vue-tsc 当成源码报一堆语法错。
+  // 这里要连同 .nuxt/tsconfig 原有的 exclude 一起写上（TS 的 exclude 不合并、直接覆盖）。
+  "exclude": [
+    "dist",
+    ".data",
+    "node_modules/runtime/server",
+    "node_modules/dist/runtime/server",
+    "dev",
+    "desktop/src-tauri/target",
+    "desktop/dist"
+  ]
 }

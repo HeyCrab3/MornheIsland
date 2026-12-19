@@ -1,6 +1,6 @@
 [package]
 name = "mornheisland-board"
-version = "0.1.0"
+version = "0.0.1"
 description = "莫宁岛看板桌面端（Tauri v2）"
 authors = ["MornheIsland"]
 edition = "2021"

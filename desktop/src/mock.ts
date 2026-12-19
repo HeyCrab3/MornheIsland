@@ -142,7 +142,7 @@ export async function mockInvoke<T = any>(name: string, args?: Record<string, an
         caches[k] = d.caches[k] ? { content: d.caches[k], fromBackup: false } : null;
       }
       const info: BootstrapInfo = {
-        appVersion: "0.1.0",
+        appVersion: "0.0.1",
         dataDir: "（浏览器预览无数据目录）",
         apiBase: "https://mornheisland.heycrab.xyz/api",
         hasToken: d.hasToken,
@@ -219,7 +219,7 @@ export async function mockInvoke<T = any>(name: string, args?: Record<string, an
     }
     case "read_logs":
       return ok([
-        `[${new Date().toISOString()}] info 应用启动 version=0.1.0 dir=（浏览器预览）`,
+        `[${new Date().toISOString()}] info 应用启动 version=0.0.1 dir=（浏览器预览）`,
         `[${new Date().toISOString()}] info 这是浏览器预览的示例日志`,
       ]);
     case "log_event":
@@ -227,7 +227,7 @@ export async function mockInvoke<T = any>(name: string, args?: Record<string, an
     case "saveState":
       return ok(undefined);
     case "app_info":
-      return ok({ version: "0.1.0", dataDir: "（浏览器预览）", apiBase: "https://mornheisland.heycrab.xyz/api" });
+      return ok({ version: "0.0.1", dataDir: "（浏览器预览）", apiBase: "https://mornheisland.heycrab.xyz/api" });
     case "autostart_get":
       return ok(false);
     case "autostart_set":

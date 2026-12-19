@@ -6,3 +6,7 @@ declare module "*.vue" {
   const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>;
   export default component;
 }
+
+// （2026-12-19 18:20）构建时由 vite.config.ts define 注入：git 短提交号 / 提交日期
+declare const __APP_COMMIT__: string;
+declare const __APP_COMMIT_DATE__: string;

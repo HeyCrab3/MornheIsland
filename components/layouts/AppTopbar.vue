@@ -1,4 +1,7 @@
 <template>
+  <header class="h-6 text-center bg-sky-300 dark:bg-sky-600 text-xs leading-6 px-2 sm:px-4 rounded-full">
+    {{ $t("components.layouts.appHeader.downloadBoard") }} <span class="cursor-pointer font-medium text-xs hover:text-neutral-700 dark:hover:text-neutral-100" @click="$router.push('/bds')">{{ $t("components.layouts.appHeader.downloadBtn") }}</span>
+  </header>
   <!-- （2026-12-05 20:58）三块独立区域：左（菜单+品牌）/ 中（一级导航）/ 右（语言·主题·用户）。
        （2026-12-05 22:35）材质回到三块各自身上（用户要求「还是改成三块，不要动」）。
        三块的表面类**永远存在**，没有壁纸时由 surface.css 的

@@ -19,6 +19,10 @@ export interface LocalSettings {
   apiBaseUrl?: string;
   /** 上次选择的显示器下标（仅展示记忆，真正切换在 Rust 侧 move_to_monitor） */
   monitorIndex?: number;
+  // （2026-12-19 18:40）独立模式（不绑定集控）的看板本地配置；结构见 lib/localBoard.ts
+  localBoard?: any;
+  /** 生成扫码通知链接用的控制台地址（留空 = 跟随 API 地址的 origin） */
+  consoleBaseUrl?: string;
 }
 
 export interface BootstrapInfo {
@@ -38,6 +42,8 @@ export interface DeviceInfo {
   className: string;
   orgName?: string;
   name: string;
+  /** 班级代号（2026-12-19 新版看板顶栏显示「班级名称 | 班级代号」） */
+  classCode?: string;
 }
 
 /** 服务端/网络错误统一形态：status=0 表示网络或未知错误 */
