@@ -855,12 +855,15 @@
         "chipNotifySub": "手机扫码就能发",
         "caption": "看板界面为 HTML / CSS 示意，实际效果以桌面端为准",
         "captionRight": "界面示意 · 非实机截图",
-        "sloganPrefix": "一块屏幕，能",
-        "sloganWord1": "装下课表",
-        "sloganWord2": "装下天气",
-        "sloganWord3": "装下公告",
-        "sloganWord4": "装下通知",
-        "sloganWord5": "装下考试安排"
+        "sloganPrefix": "一块屏幕，",
+        "sloganWord1": "装下课表、天气和公告",
+        "sloganWord2": "扫码就能把通知发上屏",
+        "sloganWord3": "断网也照常亮着",
+        "sloganWord4": "把考试安排叠进课表",
+        "sloganWord5": "用每日一图换张壁纸",
+        "sloganWord6": "把看板调成喜欢的样子",
+        "sloganWord7": "让全校的屏幕同步更新",
+        "sloganStatic": "一块屏幕，装下课表、天气和公告，也能扫码发通知、离线显示。"
       },
       "ticker": {
         "item1": "独立可用",
@@ -1640,7 +1643,21 @@
         "unpair": "解绑",
         "unnamedDevice": "未命名设备",
         "online": "在线",
-        "offline": "离线"
+        "offline": "离线",
+        "ignoreStatic": "移除",
+        "ignoreAllStatic": "全部移除",
+        "ignoreStaticTitle": "移除静态设备",
+        "ignoreStaticConfirm": "确定要移除 {ip} 吗？移除后它不再出现在本账号的设备列表里，历史请求日志不会被删除，之后重新拉取清单时会再次出现。",
+        "ignoreAllTitle": "移除全部静态设备",
+        "ignoreAllConfirm": "将移除当前列表里的 {count} 台静态设备：它们不再出现在本账号的列表里，历史请求日志不会被删除。",
+        "ignoreStaticDone": "已移除",
+        "ignoreAllDone": "已移除 {count} 台静态设备",
+        "restoreStaticTitle": "恢复已移除的静态设备",
+        "restoreStaticConfirm": "恢复后，之前移除的静态设备会重新出现在列表里。",
+        "restoreStaticDone": "已恢复 {count} 台静态设备",
+        "staticIgnoredHint": "已移除 {count} 台静态设备",
+        "restoreIgnored": "恢复",
+        "staticOpFailed": "操作失败，请稍后重试"
       },
       "detail": {
         "title": "设备详情",
@@ -1701,8 +1718,10 @@
         "scheduledPrefix": "已安排",
         "scheduledSuffix": "场",
         "unsavedChanges": "有未保存的修改",
-        "syncHint": "提示：看板每 10 分钟同步一次，保存后最长需等待该周期方可生效；如需立即查看，请刷新看板页面。",
-        "pastRemoved": "已移除 {count} 条过期安排，记得保存"
+        "syncHint": "保存后看板约 10 秒内自动同步（看板需在线）；如长时间未生效，请检查看板是否在线或重新打开看板。",
+        "pastRemoved": "已移除 {count} 条过期安排，记得保存",
+        "savingNow": "正在保存…",
+        "autoSaveHint": "改动后会自动保存，也可以随时点右上角「保存」。"
       }
     },
     "g": {

@@ -136,12 +136,15 @@
         "chipNotifySub": "手機掃碼就能發",
         "caption": "看板介面為 HTML / CSS 示意，實際效果以桌面端為準",
         "captionRight": "介面示意 · 非實機截圖",
-        "sloganPrefix": "一塊螢幕，能",
-        "sloganWord1": "裝下課表",
-        "sloganWord2": "裝下天氣",
-        "sloganWord3": "裝下公告",
-        "sloganWord4": "裝下通知",
-        "sloganWord5": "裝下考試安排"
+        "sloganPrefix": "一塊螢幕，",
+        "sloganWord1": "裝下課表、天氣和公告",
+        "sloganWord2": "掃碼就能把通知發上螢幕",
+        "sloganWord3": "斷網也照常亮著",
+        "sloganWord4": "把考試安排疊進課表",
+        "sloganWord5": "用每日一圖換張桌布",
+        "sloganWord6": "把看板調成喜歡的樣子",
+        "sloganWord7": "讓全校的螢幕同步更新",
+        "sloganStatic": "一塊螢幕，裝下課表、天氣和公告，也能掃碼發通知、離線顯示。"
       },
       "ticker": {
         "item1": "獨立可用",
@@ -921,7 +924,21 @@
         "unpair": "解綁",
         "unnamedDevice": "未命名裝置",
         "online": "在線",
-        "offline": "離線"
+        "offline": "離線",
+        "ignoreStatic": "移除",
+        "ignoreAllStatic": "全部移除",
+        "ignoreStaticTitle": "移除靜態裝置",
+        "ignoreStaticConfirm": "確定要移除 {ip} 嗎？移除後它不再出現在本帳號的裝置列表裡，歷史請求日誌不會被刪除，之後重新拉取清單時會再次出現。",
+        "ignoreAllTitle": "移除全部靜態裝置",
+        "ignoreAllConfirm": "將移除目前清單裡的 {count} 台靜態裝置：它們不再出現在本帳號的列表裡，歷史請求日誌不會被刪除。",
+        "ignoreStaticDone": "已移除",
+        "ignoreAllDone": "已移除 {count} 台靜態裝置",
+        "restoreStaticTitle": "恢復已移除的靜態裝置",
+        "restoreStaticConfirm": "恢復後，之前移除的靜態裝置會重新出現在列表裡。",
+        "restoreStaticDone": "已恢復 {count} 台靜態裝置",
+        "staticIgnoredHint": "已移除 {count} 台靜態裝置",
+        "restoreIgnored": "恢復",
+        "staticOpFailed": "操作失敗，請稍後重試"
       },
       "detail": {
         "title": "裝置詳情",
@@ -982,8 +999,10 @@
         "scheduledPrefix": "已安排",
         "scheduledSuffix": "場",
         "unsavedChanges": "有未儲存的變更",
-        "syncHint": "提示：看板每 10 分鐘同步一次，儲存後最長需等待該週期才會生效；如需立即查看，請重新整理看板頁面。",
-        "pastRemoved": "已移除 {count} 筆過期安排，記得儲存"
+        "syncHint": "儲存後看板約 10 秒內自動同步（看板需在線）；如長時間未生效，請檢查看板是否在線或重新開啟看板。",
+        "pastRemoved": "已移除 {count} 筆過期安排，記得儲存",
+        "savingNow": "正在儲存…",
+        "autoSaveHint": "改動後會自動儲存，也可以隨時點右上角「儲存」。"
       }
     },
     "g": {

@@ -34,3 +34,5 @@ classisland
 ci-plugin/bin
 ci-plugin/cipx
 ci-plugin/obj
+# Agent vision artifacts
+.dsh-vision-router/

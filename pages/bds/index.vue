@@ -7,14 +7,18 @@ definePageMeta({ layout: 'bds', wide: true })
 
 const { t, locale } = useI18n()
 
-// （2026-12-19 20:12）Hero 打字机：前缀固定，后半句在几个词之间循环打字；语言切换时重播，
+// （2026-12-25 19:10）Hero 打字机：节奏对照 AIWB（逐字 150ms、停 2s、逐字删除 60ms、换词前停 600ms），
+// 第一行固定、第二行是循环词（渐变大字 + 脉冲光标）；语言切换时重播。
 // 系统开了「减少动态效果」就不打字，直接静态显示整句。SSR/首帧都从空串开始，避免水合不一致。
+// （2026-12-25 19:50）词库改为多样化功能句：「一块屏幕，」后面轮流打出 7 句（课表天气公告 / 扫码通知 / 离线 / 考试 / 壁纸 / 自定义 / 全校集控）。
 const heroWords = computed(() => [
     t('pages.bds.hero.sloganWord1'),
     t('pages.bds.hero.sloganWord2'),
     t('pages.bds.hero.sloganWord3'),
     t('pages.bds.hero.sloganWord4'),
     t('pages.bds.hero.sloganWord5'),
+    t('pages.bds.hero.sloganWord6'),
+    t('pages.bds.hero.sloganWord7'),
 ])
 const heroReduced = ref(false)
 const heroTyped = ref('')
@@ -41,20 +45,20 @@ function heroStep() {
         heroTyped.value = word.slice(0, heroChars)
         if (heroChars >= word.length) {
             heroDeleting = true
-            heroTimer = setTimeout(heroStep, 1800) // 打完整个词后停一下
+            heroTimer = setTimeout(heroStep, 2000) // 打完整个词后停 2s（同 AIWB）
             return
         }
-        heroTimer = setTimeout(heroStep, 115)
+        heroTimer = setTimeout(heroStep, 150) // 打字 150ms/字
     } else {
         heroChars -= 1
         heroTyped.value = word.slice(0, Math.max(0, heroChars))
         if (heroChars <= 0) {
             heroDeleting = false
             heroWord = (heroWord + 1) % words.length
-            heroTimer = setTimeout(heroStep, 360) // 删空后稍等再打下一个词
+            heroTimer = setTimeout(heroStep, 600) // 删空后停 600ms 再打下一个词
             return
         }
-        heroTimer = setTimeout(heroStep, 55)
+        heroTimer = setTimeout(heroStep, 60) // 删除 60ms/字
     }
 }
 
@@ -67,10 +71,94 @@ function startHeroTypewriter() {
     const reduce = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     heroReduced.value = reduce
     if (reduce || !heroWords.value.filter(Boolean).length) return
-    heroTimer = setTimeout(heroStep, 650)
+    heroTimer = setTimeout(heroStep, 250)
 }
 
-onMounted(() => startHeroTypewriter())
+// （2026-12-25 19:50）右侧看板预览随鼠标浮动：以 .hero-visual 的中心为原点，按指针相对位置给整块预览一个轻微 3D 倾斜 + 位移，
+// rAF 缓动跟随（每帧 0.14）；指针移出预览附近或离开窗口时回正。触屏 / 无 hover 的设备、以及「减少动态效果」时完全不启用。
+const heroVisual = ref<HTMLElement | null>(null)
+let heroParallaxRaf = 0
+let heroParallaxActive = false
+let heroParallaxX = 0
+let heroParallaxY = 0
+let heroParallaxTX = 0
+let heroParallaxTY = 0
+
+function heroParallaxStep() {
+    heroParallaxRaf = 0
+    heroParallaxX += (heroParallaxTX - heroParallaxX) * 0.14
+    heroParallaxY += (heroParallaxTY - heroParallaxY) * 0.14
+    const el = heroVisual.value
+    const settled = Math.abs(heroParallaxTX - heroParallaxX) < 0.0008 && Math.abs(heroParallaxTY - heroParallaxY) < 0.0008
+    if (settled) {
+        heroParallaxX = heroParallaxTX
+        heroParallaxY = heroParallaxTY
+    }
+    if (el) {
+        el.style.setProperty('--hpx', heroParallaxX.toFixed(4))
+        el.style.setProperty('--hpy', heroParallaxY.toFixed(4))
+    }
+    if (!settled) heroParallaxRaf = requestAnimationFrame(heroParallaxStep)
+}
+
+function kickHeroParallax() {
+    if (!heroParallaxRaf) heroParallaxRaf = requestAnimationFrame(heroParallaxStep)
+}
+
+function onHeroParallaxMove(e: PointerEvent) {
+    if (!heroParallaxActive || e.pointerType === 'touch') return
+    const el = heroVisual.value
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    // 归一化到 -1..1：横向按预览宽度的 62% 为半幅、纵向按高度的 90%；超出 1.6 倍视为离得太远，回正
+    const nx = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.62)
+    const ny = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.9)
+    if (Math.abs(nx) > 1.6 || Math.abs(ny) > 1.6) {
+        if (heroParallaxTX !== 0 || heroParallaxTY !== 0) {
+            heroParallaxTX = 0
+            heroParallaxTY = 0
+            kickHeroParallax()
+        }
+        return
+    }
+    heroParallaxTX = Math.max(-1, Math.min(1, nx))
+    heroParallaxTY = Math.max(-1, Math.min(1, ny))
+    kickHeroParallax()
+}
+
+function onHeroParallaxLeave() {
+    heroParallaxTX = 0
+    heroParallaxTY = 0
+    kickHeroParallax()
+}
+
+function setupHeroParallax() {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    heroParallaxActive =
+        window.matchMedia('(prefers-reduced-motion: no-preference)').matches &&
+        window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (!heroParallaxActive) return
+    window.addEventListener('pointermove', onHeroParallaxMove, { passive: true })
+    document.addEventListener('mouseleave', onHeroParallaxLeave)
+    window.addEventListener('blur', onHeroParallaxLeave)
+}
+
+function teardownHeroParallax() {
+    if (heroParallaxRaf) {
+        cancelAnimationFrame(heroParallaxRaf)
+        heroParallaxRaf = 0
+    }
+    heroParallaxActive = false
+    window.removeEventListener('pointermove', onHeroParallaxMove)
+    document.removeEventListener('mouseleave', onHeroParallaxLeave)
+    window.removeEventListener('blur', onHeroParallaxLeave)
+}
+
+onMounted(() => {
+    startHeroTypewriter()
+    setupHeroParallax()
+})
 watch(locale, () => startHeroTypewriter())
 
 //（2026-12-19 19:27）落地页使用独立标题与描述，避免沿用控制台的页面标题；随站点语言切换。
@@ -294,6 +382,7 @@ async function copyStep(step: BuildStep) {
 onBeforeUnmount(() => {
     if (copyTimer) clearTimeout(copyTimer)
     stopHeroTypewriter()
+    teardownHeroParallax()
 })
 
 const faqItems = computed(() => [
@@ -338,18 +427,20 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
                         <span class="hero-title-en">{{ t('pages.bds.hero.titleEn') }}</span>
                     </h1>
 
-                    <!-- （2026-12-19 20:12）静态前缀 + 打字机循环词；读屏与 reduced-motion 用整句。 -->
-                    <p class="hero-slogan hero-anim" style="--d: 120ms">
-                        <span class="hero-slogan-prefix">{{ t('pages.bds.hero.sloganPrefix') }}</span>
+                    <!-- （2026-12-25 19:10）参照 AIWB 的打字机：第一行固定，第二行整行大字渐变循环打字 + 脉冲光标；读屏与 reduced-motion 用整句。 -->
+                    <p class="hero-slogan hero-anim" :class="{ 'is-en': locale === 'en' }" style="--d: 120ms">
+                        <span class="hero-slogan-prefix" aria-hidden="true">{{ t('pages.bds.hero.sloganPrefix') }}</span>
                         <template v-if="heroReduced">
-                            <span class="hero-slogan-mark hero-slogan-static">{{ heroWords.filter(Boolean).join(locale === 'en' ? ', ' : '、') }}</span>
+                            <span class="hero-slogan-typed hero-slogan-static">
+                                <span class="hero-slogan-mark">{{ heroWords.filter(Boolean)[0] }}</span>
+                            </span>
                         </template>
                         <template v-else>
                             <span class="hero-slogan-typed" aria-hidden="true">
                                 <span class="hero-slogan-mark">{{ heroTyped }}</span><i class="hero-caret" aria-hidden="true"></i>
                             </span>
                         </template>
-                        <span class="hero-sr">{{ t('pages.bds.hero.sloganPrefix') }}{{ heroWords.filter(Boolean).join(locale === 'en' ? ', ' : '、') }}</span>
+                        <span class="hero-sr">{{ t('pages.bds.hero.sloganStatic') }}</span>
                     </p>
 
                     <p class="hero-desc hero-anim" style="--d: 180ms">{{ t('pages.bds.hero.desc') }}</p>
@@ -383,7 +474,9 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
                 </div>
 
                 <!-- （2026-12-19 18:58）用 HTML/CSS 复原的新版看板界面：顶栏、天气、大时钟与课时、浮动岛课表、公告、一言与壁纸署名。 -->
-                <div class="hero-visual hero-anim" style="--d: 200ms">
+                <div ref="heroVisual" class="hero-visual hero-anim" style="--d: 200ms">
+                    <!-- （2026-12-25 19:50）hero-float：随鼠标 3D 浮动的内层（外层 .hero-anim 负责入场动画，避免两处 transform 打架） -->
+                    <div class="hero-float">
                     <div class="hero-visual-halo" aria-hidden="true"></div>
 
                     <div class="float-chip float-chip--sync" aria-hidden="true">
@@ -507,6 +600,7 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
                         <span class="hero-caption-dot" aria-hidden="true"></span>
                         {{ t('pages.bds.hero.caption') }}
                     </p>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1378,31 +1472,44 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
     text-wrap: balance;
 }
 
+/* （2026-12-25 19:10）AIWB 式打字机标题：两行大字 —— 第一行固定，第二行整行渐变循环打字 + 脉冲光标。 */
 .hero-slogan {
-    margin-top: 22px;
-    font-size: clamp(19px, 1.9vw, 25px);
-    font-weight: 600;
-    line-height: 1.58;
-    letter-spacing: -0.01em;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-top: 20px;
+    font-size: clamp(30px, 3.5vw, 46px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     color: var(--bds-ink);
 }
 
-.hero-slogan-mark {
-    padding: 0 2px;
-    background: linear-gradient(180deg, transparent 62%, var(--bds-highlight, rgba(246, 196, 83, 0.55)) 62%);
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
+/* 英文短句比中文长，收一点字号，保证 7 句都能单行放下不溢出。 */
+.hero-slogan.is-en {
+    font-size: clamp(24px, 2.35vw, 32px);
+    letter-spacing: -0.015em;
 }
 
-/* （2026-12-19 20:12）打字机：前缀 + 正在打出的词 + 闪烁光标；整句供读屏读取。 */
 .hero-slogan-prefix {
     white-space: nowrap;
+}
+
+/* 渐变大字（同 AIWB 的 bg-clip-text gradient），色阶换成本站的暖橙 → 明黄 */
+.hero-slogan-mark {
+    padding: 0;
+    background: linear-gradient(92deg, var(--bds-accent) 0%, var(--bds-yellow) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
 }
 
 .hero-slogan-typed {
     display: inline-flex;
     align-items: center;
-    min-height: 1.58em;
+    min-height: 1.2em;
     white-space: nowrap;
 }
 
@@ -1410,25 +1517,26 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
     white-space: normal;
 }
 
+/* 光标：粗竖条 + 呼吸式淡入淡出（同 AIWB 的 animate-pulse） */
 .hero-caret {
     display: inline-block;
     flex: none;
-    width: 3px;
-    height: 1.05em;
-    margin-left: 3px;
+    width: 6px;
+    height: 1.02em;
+    margin-left: 10px;
+    margin-top: 0.06em;
     border-radius: 2px;
     background: var(--bds-accent, #ff7a2f);
-    animation: hero-caret-blink 1.05s steps(1, end) infinite;
+    animation: hero-caret-blink 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes hero-caret-blink {
     0%,
-    55% {
+    100% {
         opacity: 1;
     }
-    56%,
-    100% {
-        opacity: 0;
+    50% {
+        opacity: 0.35;
     }
 }
 
@@ -1580,6 +1688,18 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
 .hero-visual {
     position: relative;
     min-width: 0;
+    /* （2026-12-25 19:50）给内层 .hero-float 的 3D 倾斜提供透视（本元素自己还带 hero-anim 入场动画，所以不在它身上做浮动 transform） */
+    perspective: 1400px;
+}
+
+/* （2026-12-25 19:50）随鼠标浮动：--hpx / --hpy 是 [-1,1] 的归一化指针位置（JS 缓动写入），
+   横向平移 16px + 绕 Y 轴 7°，纵向平移 12px + 绕 X 轴 -5.5°。 */
+.hero-float {
+    position: relative;
+    transform-style: preserve-3d;
+    transform: translate3d(calc(var(--hpx, 0) * 16px), calc(var(--hpy, 0) * 12px), 0) rotateY(calc(var(--hpx, 0) * 7deg))
+        rotateX(calc(var(--hpy, 0) * -5.5deg));
+    will-change: transform;
 }
 
 .hero-visual-halo {
@@ -4812,6 +4932,16 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
 
     .hero-slogan {
         margin-top: 16px;
+        font-size: clamp(26px, 7.4vw, 34px);
+    }
+
+    .hero-slogan.is-en {
+        font-size: clamp(22px, 6vw, 28px);
+    }
+
+    .hero-caret {
+        width: 4px;
+        margin-left: 7px;
     }
 
     .hero-desc {
@@ -5141,6 +5271,11 @@ const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/do
     .pbtn,
     .faq-chevron {
         transition: none;
+    }
+
+    /* （2026-12-25 19:50）减少动态效果时不跟着鼠标浮动，预览保持静止。 */
+    .hero-float {
+        transform: none;
     }
 }
 </style>

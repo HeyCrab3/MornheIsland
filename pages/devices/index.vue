@@ -179,8 +179,18 @@
       </template>
 
       <template v-if="visibleStatic.length">
-        <div v-if="mode === 'all'" class="text-xs text-gray-400 mb-2">
-          {{ $t('pages.devices.extra.staticConfig') }} · {{ visibleStatic.length }} {{ $t('pages.devices.extra.unit') }}（{{ $t('pages.devices.extra.staticHint') }}）
+        <div v-if="mode === 'all'" class="text-xs text-gray-400 mb-2 flex flex-wrap items-center gap-x-2">
+          <span>{{ $t('pages.devices.extra.staticConfig') }} · {{ visibleStatic.length }} {{ $t('pages.devices.extra.unit') }}（{{ $t('pages.devices.extra.staticHint') }}）</span>
+          <el-button
+            v-if="visibleStatic.length"
+            text
+            size="small"
+            type="danger"
+            :loading="staticBusy === '__all__'"
+            @click="ignoreAllStatic"
+          >
+            {{ $t('pages.devices.extra.ignoreAllStatic') }}
+          </el-button>
         </div>
         <el-alert
           v-if="mode === 'static'"
@@ -191,6 +201,11 @@
           :title="$t('pages.devices.staticModePolling')"
           :description="$t('pages.devices.unregisteredClientHint')"
         />
+        <div v-if="mode === 'static' && visibleStatic.length" class="flex justify-end -mt-1 mb-2">
+          <el-button text size="small" type="danger" :loading="staticBusy === '__all__'" @click="ignoreAllStatic">
+            {{ $t('pages.devices.extra.ignoreAllStatic') }}
+          </el-button>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <el-card v-for="d in visibleStatic" :key="d.ip" shadow="hover" class="device-card">
             <div class="flex items-center gap-3">
@@ -219,9 +234,26 @@
                 <span class="font-mono truncate" :title="d.lastPath">{{ shortPath(d.lastPath) }}</span>
               </div>
             </div>
+            <!-- （2026-12-25 18:50）静态设备大多是切到 gRPC 前的历史请求残留，允许从本账号列表移除 -->
+            <div class="mt-2 flex justify-end">
+              <el-button size="small" text type="danger" :loading="staticBusy === d.ip" @click="ignoreStatic(d)">
+                {{ $t('pages.devices.extra.ignoreStatic') }}
+              </el-button>
+            </div>
           </el-card>
         </div>
       </template>
+
+      <!-- （2026-12-25 18:52）有已移除的静态设备时始终给一个恢复入口（列表清空后也要能找到） -->
+      <div
+        v-if="(mode === 'all' || mode === 'static') && summary.staticIgnored"
+        class="text-xs text-gray-400 mb-3 flex flex-wrap items-center gap-x-2"
+      >
+        <span>{{ $t('pages.devices.extra.staticIgnoredHint', { count: summary.staticIgnored }) }}</span>
+        <el-button text size="small" :loading="staticBusy === '__restore__'" @click="restoreIgnoredStatic">
+          {{ $t('pages.devices.extra.restoreIgnored') }}
+        </el-button>
+      </div>
 
       <!-- （2026-12-12 21:14）Class Widgets 2：HTTP 轮询设备，指令集与 CI 不同 -->
       <template v-if="visibleCc.length">
@@ -398,7 +430,7 @@ const clients = ref<any[]>([]);
 const staticDevices = ref<any[]>([]);
 /** （2026-12-12 21:16）Class Widgets 2 设备与 CI 设备同页展示，但指令完全不同 */
 const ccDevices = ref<any[]>([]);
-const summary = reactive({ total: 0, grpc: 0, grpcOnline: 0, static: 0, classes: 0, cc: 0, ccOnline: 0 });
+const summary = reactive({ total: 0, grpc: 0, grpcOnline: 0, static: 0, staticIgnored: 0, classes: 0, cc: 0, ccOnline: 0 });
 
 /** 三种接入方式并存，用这个切换看哪一类 */
 const mode = ref<"all" | "grpc" | "static" | "cw2">("all");
@@ -456,6 +488,97 @@ async function fetchAll() {
     /* 静默 */
   } finally {
     loading.value = false;
+  }
+}
+
+/**
+ * （2026-12-25 18:56）静态设备「移除 / 恢复」。
+ *
+ * 这些设备多数是切到集控（gRPC）之前来拉过静态清单的旧 IP，request_log 里会一直留着。
+ * 移除只是往本账号的忽略名单里记一笔（后端 ci_static_device_ignores），不删历史日志。
+ */
+const staticBusy = ref("");
+
+async function ignoreStatic(d: any) {
+  try {
+    await ElMessageBox.confirm(t("pages.devices.extra.ignoreStaticConfirm", { ip: d.ip }), t("pages.devices.extra.ignoreStaticTitle"), {
+      type: "warning",
+      confirmButtonText: t("pages.devices.extra.ignoreStatic"),
+      cancelButtonText: t("reauth.cancel"),
+    });
+  } catch {
+    return;
+  }
+  staticBusy.value = d.ip;
+  try {
+    const res: any = await $fetch("/api/v1/console/ci/static-devices/ignore", {
+      method: "POST",
+      headers: auth(),
+      body: { ip: d.ip },
+    });
+    if (res?.code !== 0) throw new Error(res?.msg || "");
+    ElMessage.success(t("pages.devices.extra.ignoreStaticDone"));
+    await fetchAll();
+  } catch (e: any) {
+    ElMessage.error(e?.data?.msg || e?.message || t("pages.devices.extra.staticOpFailed"));
+  } finally {
+    staticBusy.value = "";
+  }
+}
+
+async function ignoreAllStatic() {
+  const count = visibleStatic.value.length;
+  if (!count) return;
+  try {
+    await ElMessageBox.confirm(t("pages.devices.extra.ignoreAllConfirm", { count }), t("pages.devices.extra.ignoreAllTitle"), {
+      type: "warning",
+      confirmButtonText: t("pages.devices.extra.ignoreAllStatic"),
+      cancelButtonText: t("reauth.cancel"),
+    });
+  } catch {
+    return;
+  }
+  staticBusy.value = "__all__";
+  try {
+    const res: any = await $fetch("/api/v1/console/ci/static-devices/ignore-all", {
+      method: "POST",
+      headers: auth(),
+      body: {},
+    });
+    if (res?.code !== 0) throw new Error(res?.msg || "");
+    ElMessage.success(t("pages.devices.extra.ignoreAllDone", { count: res?.data?.ignored ?? count }));
+    await fetchAll();
+  } catch (e: any) {
+    ElMessage.error(e?.data?.msg || e?.message || t("pages.devices.extra.staticOpFailed"));
+  } finally {
+    staticBusy.value = "";
+  }
+}
+
+async function restoreIgnoredStatic() {
+  try {
+    await ElMessageBox.confirm(t("pages.devices.extra.restoreStaticConfirm"), t("pages.devices.extra.restoreStaticTitle"), {
+      type: "info",
+      confirmButtonText: t("pages.devices.extra.restoreIgnored"),
+      cancelButtonText: t("reauth.cancel"),
+    });
+  } catch {
+    return;
+  }
+  staticBusy.value = "__restore__";
+  try {
+    const res: any = await $fetch("/api/v1/console/ci/static-devices/unignore-all", {
+      method: "POST",
+      headers: auth(),
+      body: {},
+    });
+    if (res?.code !== 0) throw new Error(res?.msg || "");
+    ElMessage.success(t("pages.devices.extra.restoreStaticDone", { count: res?.data?.restored ?? summary.staticIgnored }));
+    await fetchAll();
+  } catch (e: any) {
+    ElMessage.error(e?.data?.msg || e?.message || t("pages.devices.extra.staticOpFailed"));
+  } finally {
+    staticBusy.value = "";
   }
 }
 

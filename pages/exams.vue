@@ -54,7 +54,9 @@
       <template #header>
         <div class="flex items-center justify-between">
           <span class="font-medium">{{ $t('pages.exams.extra.scheduledPrefix') }} {{ entries.length }} {{ $t('pages.exams.extra.scheduledSuffix') }}</span>
-          <span v-if="dirty" class="text-xs" style="color: var(--el-color-warning)">
+          <!-- （2026-12-25 18:55）改动后自动保存，这里显示保存状态 -->
+          <span v-if="saving" class="text-xs text-gray-400">{{ $t('pages.exams.extra.savingNow') }}</span>
+          <span v-else-if="dirty" class="text-xs" style="color: var(--el-color-warning)">
             {{ $t('pages.exams.extra.unsavedChanges') }}
           </span>
         </div>
@@ -85,6 +87,7 @@
     </el-card>
 
     <div class="max-w-3xl mt-3 text-xs text-gray-400 leading-relaxed">
+      {{ $t('pages.exams.extra.autoSaveHint') }}<br />
       {{ $t('pages.exams.extra.syncHint') }}
     </div>
   </div>
@@ -149,6 +152,7 @@ function add() {
   entries.value.push({ date, subject: subject.trim(), start, end });
   sortEntries();
   dirty.value = true;
+  scheduleAutoSave();
   // 保留日期，方便同一天连续添加多场
   draft.subject = "";
   draft.start = "";
@@ -158,13 +162,17 @@ function add() {
 function removeAt(index: number) {
   entries.value.splice(index, 1);
   dirty.value = true;
+  scheduleAutoSave();
 }
 
 function cleanPast() {
   const before = entries.value.length;
   entries.value = entries.value.filter((e) => e.date >= today.value);
   const removed = before - entries.value.length;
-  if (removed) dirty.value = true;
+  if (removed) {
+    dirty.value = true;
+    scheduleAutoSave();
+  }
   ElMessage.success(removed ? t('pages.exams.extra.pastRemoved', { count: removed }) : t('pages.exams.noExpiredSchedules'));
 }
 
@@ -186,5 +194,41 @@ async function save() {
   }
 }
 
-onMounted(fetchEntries);
+// （2026-12-25 18:56）自动保存：以前加完考试必须去右上角点「保存」，漏点就直接丢了（线上从没收到过 PUT）。
+// 现在任何增删/清理后 800ms 自动保存；离开页面时若还有未保存改动，会先保存再离开。
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    if (dirty.value && !saving.value) void save();
+  }, 800);
+}
+
+function onBeforeUnload(e: BeforeUnloadEvent) {
+  if (dirty.value) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+}
+
+onMounted(() => {
+  fetchEntries();
+  window.addEventListener("beforeunload", onBeforeUnload);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", onBeforeUnload);
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+});
+
+onBeforeRouteLeave(async () => {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  if (dirty.value) await save();
+  return true;
+});
 </script>

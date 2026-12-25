@@ -12,6 +12,7 @@
             <el-button size="small" :disabled="!selected" @click="openLineJson">
               行 JSON
             </el-button>
+            <el-button size="small" @click="openImport">导入</el-button>
             <el-button type="primary" size="small" :loading="saving" @click="doSave(save)">
               保存布局
             </el-button>
@@ -253,6 +254,40 @@
           <template #footer>
             <el-button @click="lineJsonOpen = false">取消</el-button>
             <el-button type="primary" @click="applyLineJson">确定</el-button>
+          </template>
+        </el-dialog>
+
+        <!-- （2026-12-25 19:08）导入：ClassIsland 的组件配置方案 JSON（ComponentProfiles/*.json，含 Lines 数组），
+             或直接粘贴 Lines 数组；组件 Settings 原样保留。 -->
+        <el-dialog v-model="importOpen" title="导入主界面布局" width="720px">
+          <div class="text-xs text-gray-500 leading-relaxed mb-2">
+            支持 ClassIsland 的「组件配置方案」JSON（含 <code>Lines</code> 数组），也可以直接粘贴 <code>Lines</code> 数组，
+            或选一个 <code>ComponentProfiles</code> 里的 <code>*.json</code> 文件。组件的 Settings 会原样保留，
+            导入后仍需点「保存布局」才会写入。
+          </div>
+          <div class="flex flex-wrap items-center gap-3 mb-2">
+            <input
+              ref="importFileEl"
+              type="file"
+              accept=".json,application/json"
+              class="text-xs"
+              @change="onImportFile"
+            />
+            <el-radio-group v-model="importMode" size="small">
+              <el-radio-button value="replace">替换当前布局</el-radio-button>
+              <el-radio-button value="append">追加到末尾</el-radio-button>
+            </el-radio-group>
+          </div>
+          <el-input
+            v-model="importText"
+            type="textarea"
+            :rows="14"
+            class="font-mono text-xs"
+            placeholder='粘贴 JSON，例如 {"Lines":[{"Children":[{"Id":"…"}],"IsVisible":true}]}'
+          />
+          <template #footer>
+            <el-button @click="importOpen = false">取消</el-button>
+            <el-button type="primary" @click="applyImport">导入</el-button>
           </template>
         </el-dialog>
 
@@ -739,6 +774,122 @@ function applyLineJson() {
   } catch {
     ElMessage.error("JSON 格式错误");
   }
+}
+
+// ── 导入布局（2026-12-25 19:10）────────────────────────────────────────────
+// 兼容 ClassIsland 的组件配置方案文件（ComponentProfiles/*.json，{Lines:[...]}）、
+// 我们后端 layout 文档的 data、以及裸 Lines 数组。
+const importOpen = ref(false);
+const importText = ref("");
+const importMode = ref<"replace" | "append">("replace");
+
+function openImport() {
+  importText.value = "";
+  importMode.value = "replace";
+  importOpen.value = true;
+}
+
+function onImportFile(ev: Event) {
+  const input = ev.target as HTMLInputElement;
+  const f = input.files?.[0];
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) {
+    ElMessage.error("文件太大（上限 2MB）");
+    input.value = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    importText.value = String(reader.result || "");
+  };
+  reader.onerror = () => ElMessage.error("读取文件失败");
+  reader.readAsText(f);
+  input.value = "";
+}
+
+/** 从各种可能的输入形状里取出 Lines 数组 */
+function extractLines(raw: any): any[] | null {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || typeof raw !== "object") return null;
+  if (Array.isArray(raw.Lines)) return raw.Lines;
+  if (Array.isArray(raw.lines)) return raw.lines;
+  if (raw.data && typeof raw.data === "object") return extractLines(raw.data);
+  if (raw.Data && typeof raw.Data === "object") return extractLines(raw.Data);
+  if (raw.ComponentProfile && typeof raw.ComponentProfile === "object") return extractLines(raw.ComponentProfile);
+  return null;
+}
+
+function normalizeImportedChild(raw: any): any | null {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.Id ?? raw.id ?? "").trim();
+  if (!id) return null;
+  const base = newChild(id);
+  const out: any = { ...base, ...raw, Id: id };
+  if (!out.NameCache || typeof out.NameCache !== "string") out.NameCache = componentName(id);
+  out.Settings = raw.Settings ?? raw.settings ?? null;
+  if (!Array.isArray(out.HideOnRule)) out.HideOnRule = [];
+  if (!Array.isArray(out.HidingRules)) out.HidingRules = [];
+  return out;
+}
+
+function normalizeImportedLine(raw: any): any | null {
+  if (!raw || typeof raw !== "object") return null;
+  const base = newLine();
+  const out: any = { ...base, ...raw };
+  const kids = Array.isArray(raw.Children) ? raw.Children : Array.isArray(raw.children) ? raw.children : [];
+  out.Children = kids.map(normalizeImportedChild).filter(Boolean);
+  return out;
+}
+
+function applyImport() {
+  const text = importText.value.trim();
+  if (!text) {
+    ElMessage.warning("请先粘贴或选择要导入的 JSON 文件");
+    return;
+  }
+  let raw: any;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    ElMessage.error("JSON 格式错误，请检查是否完整复制");
+    return;
+  }
+  const rawLines = extractLines(raw);
+  if (!Array.isArray(rawLines)) {
+    ElMessage.error("没有找到 Lines 数组：需要 ClassIsland 的组件配置方案 JSON");
+    return;
+  }
+  const normalized = rawLines.map(normalizeImportedLine).filter(Boolean) as any[];
+  if (!normalized.length) {
+    ElMessage.error("Lines 是空的，没有可导入的内容");
+    return;
+  }
+
+  const rawKidCount = rawLines.reduce(
+    (n: number, l: any) => n + (Array.isArray(l?.Children) ? l.Children.length : 0),
+    0,
+  );
+  const childCount = normalized.reduce((n: number, l: any) => n + l.Children.length, 0);
+  const skippedKids = rawKidCount - childCount;
+
+  if (importMode.value === "replace") {
+    lines.value = normalized;
+    selected.value = 0;
+  } else {
+    const start = lines.value.length;
+    lines.value.push(...normalized);
+    selected.value = start;
+  }
+  activeChildIndex.value = null;
+  importOpen.value = false;
+
+  const unknown = new Set<string>();
+  for (const l of normalized) for (const c of l.Children) if (!isBuiltin(c.Id)) unknown.add(c.Id);
+  const parts = [`已导入 ${normalized.length} 行 / ${childCount} 个组件`];
+  if (skippedKids > 0) parts.push(`跳过 ${skippedKids} 项无效组件`);
+  if (unknown.size) parts.push(`含 ${unknown.size} 个非内置（插件）组件`);
+  parts.push("点击「保存布局」后生效");
+  ElMessage.success(parts.join("，"));
 }
 
 async function doSave(save: (data?: any) => Promise<void>) {

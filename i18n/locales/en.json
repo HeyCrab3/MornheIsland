@@ -136,12 +136,15 @@
         "chipNotifySub": "Send from your phone",
         "caption": "The board shown here is an HTML / CSS mock-up; the desktop app is the real thing.",
         "captionRight": "UI mock-up · not a screenshot",
-        "sloganPrefix": "One screen can hold ",
-        "sloganWord1": "your timetable",
-        "sloganWord2": "the weather",
-        "sloganWord3": "every notice",
-        "sloganWord4": "the daily quote",
-        "sloganWord5": "exam days"
+        "sloganPrefix": "One screen for ",
+        "sloganWord1": "timetables and weather",
+        "sloganWord2": "notices from your phone",
+        "sloganWord3": "working offline",
+        "sloganWord4": "exam days at a glance",
+        "sloganWord5": "wallpapers from Bing",
+        "sloganWord6": "a layout that's yours",
+        "sloganWord7": "boards across the school",
+        "sloganStatic": "One screen for timetables, weather, notices and more."
       },
       "ticker": {
         "item1": "Works standalone",
@@ -921,7 +924,21 @@
         "unpair": "Unpair",
         "unnamedDevice": "Unnamed device",
         "online": "Online",
-        "offline": "Offline"
+        "offline": "Offline",
+        "ignoreStatic": "Remove",
+        "ignoreAllStatic": "Remove all",
+        "ignoreStaticTitle": "Remove static device",
+        "ignoreStaticConfirm": "Remove {ip} from this account's device list? The request history is kept, and the device will reappear the next time it polls the manifest.",
+        "ignoreAllTitle": "Remove all static devices",
+        "ignoreAllConfirm": "Remove the {count} static device(s) currently listed? They will no longer appear in this account's list; request history is kept.",
+        "ignoreStaticDone": "Removed",
+        "ignoreAllDone": "Removed {count} static device(s)",
+        "restoreStaticTitle": "Restore removed static devices",
+        "restoreStaticConfirm": "Previously removed static devices will reappear in the list.",
+        "restoreStaticDone": "Restored {count} static device(s)",
+        "staticIgnoredHint": "{count} static device(s) removed",
+        "restoreIgnored": "Restore",
+        "staticOpFailed": "Operation failed, please try again later"
       },
       "detail": {
         "title": "Device",
@@ -982,8 +999,10 @@
         "scheduledPrefix": "Scheduled:",
         "scheduledSuffix": "exams",
         "unsavedChanges": "Unsaved changes",
-        "syncHint": "Note: the board syncs every 10 minutes, so changes can take up to that long to appear after saving. Refresh the board to see them immediately.",
-        "pastRemoved": "Removed {count} expired entries; remember to save"
+        "syncHint": "After saving, the board syncs within about 10 seconds (while online). If it does not appear, check that the board is online or reopen it.",
+        "pastRemoved": "Removed {count} expired entries; remember to save",
+        "savingNow": "Saving…",
+        "autoSaveHint": "Changes are saved automatically, or you can click Save in the top right at any time."
       }
     },
     "g": {
