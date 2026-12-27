@@ -1,24 +1,36 @@
 <!-- （2026-12-19 20:10）看板新版界面：antdv + Tailwind；未绑定集控也能独立使用（本地课表/公告/天气），
      扫码通知（需登录莫宁岛后发送）、定制看板抽屉、上拉捷径、通知全屏展示；保留集控绑定 / 同步 / 缓存 / 离线。 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Modal, message, theme as antdThemeApi } from "ant-design-vue";
 import {
+  BorderOutlined,
+  AppstoreOutlined,
+  AppstoreAddOutlined,
   CalendarOutlined,
   CheckOutlined,
+  CloseOutlined,
   CopyOutlined,
   DeleteOutlined,
   DragOutlined,
+  EditOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
+  HighlightOutlined,
   LoadingOutlined,
+  MessageOutlined,
+  MinusOutlined,
   PlusOutlined,
+  SwitcherOutlined,
   ReloadOutlined,
   ScanOutlined,
   SearchOutlined,
   SettingOutlined,
   SkinOutlined,
   UpOutlined,
+  UploadOutlined,
+  RightOutlined,
+  CaretRightOutlined,
 } from "@ant-design/icons-vue";
 import logoUrl from "./assets/logo.png";
 import {
@@ -59,6 +71,14 @@ import {
 } from "./bridge";
 import { createT, detectLang, normalizeLang, type Lang } from "./i18n";
 import { renderMarkdownLite } from "./lib/markdownLite";
+import Blackboard from "./components/Blackboard.vue";
+import TimerDialog from "./components/TimerDialog.vue";
+import ShortcutWheel from "./components/ShortcutWheel.vue";
+import { Timer as TimerIcon } from "lucide-vue-next";
+import AnnotationLayer from "./components/AnnotationLayer.vue";
+import { playNotifySound, stopNotifySound } from "./lib/notifySound";
+import { calcPress, calcToggleSign, newCalcState, type CalcState } from "./lib/calc";
+import { csesToLocalTimetable } from "./lib/cses";
 import { makeBt } from "./lib/boardText";
 import {
   DEFAULT_HTML_WIDGET,
@@ -69,13 +89,30 @@ import {
   localTimetableToBoard,
   nextTimetableRow,
   normTime,
+  parseLocalDateTime,
+  splitDuration,
+  stopwatchElapsed,
   toMin as lToMin,
+  two,
   weekdayName,
   type BoardWidget,
   type BoardWidgetType,
+  type DurationParts,
   type LocalBoardConfig,
   type LocalTimetableItem,
 } from "./lib/localBoard";
+import {
+  defaultShortcuts,
+  guessName,
+  newShortcutId,
+  normalizeShortcuts,
+  sanitizeIcon,
+  tileGlyph,
+  tileHue,
+  type BoardShortcut,
+  type ShortcutApp,
+  type ShortcutKind,
+} from "./lib/shortcuts";
 
 // ───────────── 语言 / 文案 ─────────────
 const lang = ref<Lang>(detectLang());
@@ -100,8 +137,42 @@ const isBound = computed(() => hasToken.value && !!deviceInfo.value);
 const installationId = ref("");
 const isFullscreen = ref(false);
 
+// （2026-12-25 22:25）自定义标题栏：窗口已去掉系统装饰，这里拖动 / 最小化 / 最大化 / 隐藏到托盘
+const tbMaximized = ref(false);
+async function tbMinimize(): Promise<void> {
+  try {
+    await cmd("window_minimize");
+  } catch (e) {
+    logEvent("warn", `window_minimize 失败: ${String(e)}`);
+  }
+}
+async function tbToggleMax(): Promise<void> {
+  try {
+    tbMaximized.value = await cmd<boolean>("window_toggle_maximize");
+  } catch (e) {
+    logEvent("warn", `window_toggle_maximize 失败: ${String(e)}`);
+  }
+}
+async function tbHideToTray(): Promise<void> {
+  try {
+    await cmd("window_hide_main");
+  } catch (e) {
+    logEvent("warn", `window_hide_main 失败: ${String(e)}`);
+  }
+}
+function tbDragStart(e: MouseEvent): void {
+  if (e.button !== 0) return;
+  void cmd("window_start_drag").catch(() => undefined);
+}
+
 // ───────────── 集控数据（仅绑定后） ─────────────
 const cfgRaw = ref<Record<string, any> | null>(null);
+// （2026-12-25 20:45）集控下发的「锁定键」集合：只有这些键才强制取集控值；其余键允许本机覆盖。
+const cfgLockedKeys = ref<string[]>([]);
+const lockedSet = computed<Set<string>>(() => new Set(Array.isArray(cfgLockedKeys.value) ? cfgLockedKeys.value : []));
+function isLocked(key: string): boolean {
+  return lockedSet.value.has(key);
+}
 const schedData = ref<any | null>(null);
 const schedError = ref<string | null>(null);
 const exams = ref<any[]>([]);
@@ -172,7 +243,22 @@ const consoleAllows = computed<Record<string, boolean>>(() => {
 const shownWidgets = computed<BoardWidget[]>(() => {
   const list = widgetList.value;
   if (!isBound.value) return list;
-  return list.filter((w) => consoleAllows.value[w.type] !== false);
+  // （2026-12-25 21:08）只有「被集控锁定的 show* 键」才强制生效；未锁定的开关不覆盖本机控件列表。
+  const lockKey: Record<string, string> = {
+    clock: "showClock",
+    date: "showDate",
+    lesson: "showSubject",
+    weather: "showWeather",
+    timetable: "showTimetable",
+    notice: "showNotice",
+    quote: "showQuote",
+    version: "showVersion",
+  };
+  return list.filter((w) => {
+    const k = lockKey[w.type];
+    if (!k || !isLocked(k)) return true;
+    return consoleAllows.value[w.type] !== false;
+  });
 });
 const shownTypes = computed(() => new Set(shownWidgets.value.map((w) => w.type)));
 // 显示开关：时钟秒数沿用原来的约定；其余 q 值主要用于少量文案判断
@@ -182,7 +268,8 @@ const disp = computed(() => {
   const lv = lb.value.display;
   return {
     clock: shownTypes.value.has("clock"),
-    seconds: b ? cv.showClock !== false && cv.showSeconds !== false : lv.seconds,
+    // （2026-12-25 21:09）秒数：只有 showSeconds 被锁定时才跟随集控，否则用本机设置
+    seconds: b && isLocked("showSeconds") ? cv.showSeconds !== false : lv.seconds,
     date: shownTypes.value.has("date"),
     subject: shownTypes.value.has("lesson"),
     weather: shownTypes.value.has("weather"),
@@ -193,38 +280,48 @@ const disp = computed(() => {
   };
 });
 
-// 主题：绑定 → 集控 light/dark；独立 → auto(按时间) / light / dark
+// 主题：（2026-12-25 21:10）锁 theme → 强制集控；否则本机显式选择优先，其次绑定用集控、独立按时间自动
+const consoleTheme = computed<"light" | "dark">(() => (String(c.value.theme || "light") === "dark" ? "dark" : "light"));
 const effTheme = computed<"light" | "dark">(() => {
-  const cur = isBound.value ? String(c.value.theme || "light") : String(lb.value.appearance.theme || "auto");
-  if (cur === "light" || cur === "dark") return cur;
+  if (isBound.value && isLocked("theme")) return consoleTheme.value;
+  const loc = String(lb.value.appearance.theme || "");
+  if (loc === "light" || loc === "dark") return loc;
+  if (isBound.value) return consoleTheme.value;
   const h = now.value.getHours();
   return h >= 18 || h < 6 ? "dark" : "light";
 });
 const antdTheme = computed(() => ({
   algorithm: effTheme.value === "dark" ? antdThemeApi.darkAlgorithm : antdThemeApi.defaultAlgorithm,
-  token: { colorPrimary: "#e8590c", borderRadius: 12, fontFamily: "var(--font-ui)" },
+  //（2026-12-26 19:10）zIndexPopupBase 抬高：小黑板/批注抽屉 z-index 2600，antd 浮层默认 1030 会被压在下面
+  token: { colorPrimary: "#e8590c", borderRadius: 12, fontFamily: "var(--font-ui)", zIndexPopupBase: 3000 },
 }));
 
-// 背景：绑定 → bgType(gradient/image/bing)+bgValue；独立 → plain/bing/image
+// 背景：（2026-12-25 21:10）锁 bgType → 集控；否则本机显式选择优先，未选时绑定跟随集控
+const consoleBgKind = computed<"plain" | "bing" | "image">(() => {
+  const b = String(c.value.bgType || "");
+  if (b === "bing") return "bing";
+  if (b === "image") return "image";
+  return "plain";
+});
 const bgKind = computed<"plain" | "bing" | "image">(() => {
-  if (isBound.value) {
-    const b = String(c.value.bgType || "");
-    if (b === "bing") return "bing";
-    if (b === "image") return "image";
-    return "plain";
-  }
+  if (isBound.value && isLocked("bgType")) return consoleBgKind.value;
   const a = lb.value.appearance;
   if (a.bg === "bing") return "bing";
   if (a.bg === "image") return a.bgUrl.trim() ? "image" : "plain";
+  if (a.bg === "plain") return "plain";
+  if (isBound.value) return consoleBgKind.value;
   return "plain";
 });
 const bgUrlRaw = computed(() => {
-  if (isBound.value) {
+  const a = lb.value.appearance;
+  // 绑定时：被锁 bgType 或本机未显式选背景 → 集控地址；否则本机地址
+  const useConsole = isBound.value && (isLocked("bgType") || a.bg === "");
+  if (useConsole) {
     const v = String(c.value.bgValue || "").trim();
     if (!v) return "";
     return /^https?:\/\//i.test(v) ? v : `${origin.value}${v.startsWith("/") ? "" : "/"}${v}`;
   }
-  return lb.value.appearance.bgUrl.trim();
+  return a.bgUrl.trim();
 });
 const onImage = computed(() => bgKind.value !== "plain" && !!wallpaperUrl.value);
 
@@ -243,7 +340,11 @@ const bgStyle = computed<Record<string, string>>(() => {
 });
 
 const rootStyle = computed(() => {
-  const scale = isBound.value ? Math.min(2, Math.max(0.6, (Number(c.value.scale) || 100) / 100)) : 1;
+  // （2026-12-25 21:12）缩放：集控锁定 scale 才强制用集控值；否则本机设了就用本机，未设时绑定跟随集控 / 独立 100
+  const localScale = Number(lb.value.appearance.scale) || 0;
+  const consoleScale = Number(c.value.scale) || 100;
+  const eff = isBound.value ? (isLocked("scale") || localScale <= 0 ? consoleScale : localScale) : localScale > 0 ? localScale : 100;
+  const scale = Math.min(2, Math.max(0.6, eff / 100));
   // （2026-12-19 18:55）1em 从 1vmin 提到 1.5vmin：原来小字在 1080p 上只有 ~10px，比为设计稿偏小一半；
   // 字号翻大后时钟/日期等「已经够大」的元素在下面单独调小，保持整体比例。
   return { fontSize: `${(1.5 * scale).toFixed(3)}vmin` };
@@ -252,7 +353,9 @@ const rootStyle = computed(() => {
 const creditLine = computed(() => {
   if (bgKind.value === "bing") return bing.value?.copyright || "";
   if (bgKind.value === "image") {
-    return isBound.value ? String(c.value.bgCredit || "").trim() : lb.value.appearance.bgCredit.trim();
+    const a = lb.value.appearance;
+    const useConsole = isBound.value && (isLocked("bgType") || a.bg === "");
+    return useConsole ? String(c.value.bgCredit || "").trim() : a.bgCredit.trim();
   }
   return "";
 });
@@ -276,7 +379,17 @@ const dateLine = computed(() => {
 const week = computed(() => currentWeek(c.value.termStart, now.value));
 const localDays = computed(() => localTimetableToBoard(lb.value.timetable));
 const stdEntries = computed(() => {
-  if (isBound.value && schedData.value) return todayEntries(schedData.value, now.value.getDay(), week.value);
+  if (isBound.value && schedData.value) {
+    // （2026-12-26 17:40）当日调课（换课）：集控下发的 schedule 里带 overrides（ci_class_swaps）；
+    // 今天命中就用这份「当日课表」整份代替标准课表，没命中再走标准课表。
+    const ov = (schedData.value as any)?.overrides;
+    if (Array.isArray(ov)) {
+      const today = ymd(now.value);
+      const hit = ov.find((o: any) => o && o.date === today);
+      if (hit && Array.isArray(hit.entries)) return hit.entries;
+    }
+    return todayEntries(schedData.value, now.value.getDay(), week.value);
+  }
   return localDays.value ? todayEntries(localDays.value, now.value.getDay(), null) : [];
 });
 const examEntries = computed(() => (isBound.value ? examsForDay(exams.value, ymd(now.value), t.value("desktop.board.exam")) : []));
@@ -358,7 +471,13 @@ const stateDot = computed(() => {
   return syncState.value === "ok" ? "on" : "warn";
 });
 
-const noticeText = computed(() => (isBound.value ? String(c.value.notice || "") : String(lb.value.notice || "")));
+// （2026-12-25 21:14）公告：锁 notice → 集控；否则本机主动改过（noticeCustom）用本机，未改过则绑定跟随集控 / 独立用本机
+const noticeText = computed(() => {
+  if (!isBound.value) return String(lb.value.notice || "");
+  if (isLocked("notice")) return String(c.value.notice || "");
+  if (lb.value.noticeCustom) return String(lb.value.notice || "");
+  return String(c.value.notice || "");
+});
 const noticeHtml = computed(() => renderMarkdownLite(noticeText.value));
 const quoteText = computed(() => quote.value?.text || "");
 const quoteFrom = computed(() => quote.value?.from || "");
@@ -368,8 +487,14 @@ const wxNow = computed<any>(() => weather.value?.now || null);
 const wxToday = computed<any>(() => weather.value?.today || null);
 const wxEmoji = computed(() => (wxNow.value?.icon != null ? weatherEmoji(wxNow.value.icon) : "🌡"));
 const consoleWxLoc = computed(() => String(c.value.weatherLocation || "").trim());
+// （2026-12-25 21:16）天气城市：锁 weatherLocation → 集控；否则本机填了就用本机，没填跟随集控
+const wxUsingLocal = computed(() => {
+  const local = lb.value.weather.location.trim();
+  return !!local && (!isBound.value || !isLocked("weatherLocation"));
+});
 const wxLoc = computed(() => {
   const local = lb.value.weather.location.trim();
+  if (wxUsingLocal.value) return local;
   if (isBound.value) return consoleWxLoc.value || local;
   return local;
 });
@@ -385,12 +510,11 @@ function tidyPlace(s: string): string {
   return raw;
 }
 const wxLocName = computed(() => {
-  if (isBound.value && consoleWxLoc.value) {
-    return tidyPlace(
-      consoleWxLoc.value === wxLoc.value ? lb.value.weather.locationName || consoleWxLoc.value : consoleWxLoc.value,
-    );
+  const loc = wxLoc.value;
+  if (isBound.value && !wxUsingLocal.value && consoleWxLoc.value) {
+    return tidyPlace(lb.value.weather.location === loc ? lb.value.weather.locationName || loc : consoleWxLoc.value);
   }
-  return tidyPlace(lb.value.weather.locationName || wxLoc.value || "");
+  return tidyPlace(lb.value.weather.locationName || loc || "");
 });
 const wxQuery = ref("");
 const wxResults = ref<any[]>([]);
@@ -646,6 +770,10 @@ async function applySync(p: any): Promise<void> {
   }
 
   let cfgApplied = false;
+  // （2026-12-25 20:45）锁定键（学校层 lockedKeys）：每次同步都更新，解绑 / 换班后清空
+  if (p.config && typeof p.config === "object") {
+    cfgLockedKeys.value = Array.isArray(p.config.lockedKeys) ? p.config.lockedKeys.map((x: any) => String(x)) : [];
+  }
   if (p.config && p.config.values) {
     const err = validateConfigPayload(p.config.values);
     if (err) {
@@ -885,6 +1013,7 @@ const blockedHint = computed(() => {
 function resetLocalSession(): void {
   deviceInfo.value = null;
   cfgRaw.value = null;
+  cfgLockedKeys.value = [];
   schedData.value = null;
   schedError.value = null;
   exams.value = [];
@@ -1034,6 +1163,14 @@ function showNextNotification(): void {
   notifyRemain.value = notifyTotal;
   notifyProgress.value = 100;
   logEvent("info", `看板通知展示 id=${n.id} urgent=${!!n.urgent} pinned=${!!n.pinned} dur=${notifyTotal}`);
+  // （2026-12-25 20:31）通知提示音：紧急用急促双音、普通用上行音阶；可在「应用设置 → 通用」里关闭或调音量
+  const ls: any = localSettings.value || {};
+  if (ls.notifySound !== false) {
+    const vol = Number(ls.notifyVolume);
+    playNotifySound(!!n.urgent, Number.isFinite(vol) ? Math.min(1, Math.max(0, vol / 100)) : 0.8, (m) =>
+      logEvent("warn", `提示音播放被拒: ${m}`),
+    );
+  }
 }
 
 function tickNotify(): void {
@@ -1053,6 +1190,8 @@ function tickNotify(): void {
 function closeNotify(): void {
   if (!activeNotify.value) return;
   activeNotify.value = null;
+  // （2026-12-25 20:32）关闭通知时停止提示音（置顶通知可能被提前关闭）
+  stopNotifySound();
   if (nextNotifyTimer !== undefined) clearTimeout(nextNotifyTimer);
   if (notifyQueue.value.length) {
     nextNotifyTimer = window.setTimeout(() => {
@@ -1214,6 +1353,12 @@ const WIDGET_LABEL_KEY: Record<BoardWidgetType, string> = {
   version: "wVersion",
   class: "wClass",
   html: "wHtml",
+  // （2026-12-25 21:30）倒计时 / 正计时 / 秒表
+  countdown: "wCountdown",
+  countup: "wCountup",
+  stopwatch: "wStopwatch",
+  // （2026-12-25 23:15）计算器
+  calc: "wCalc",
 };
 const WIDGET_PRESET: Record<BoardWidgetType, { x: number; y: number }> = {
   clock: { x: 50, y: 34 },
@@ -1226,8 +1371,27 @@ const WIDGET_PRESET: Record<BoardWidgetType, { x: number; y: number }> = {
   version: { x: 8.5, y: 5.2 },
   class: { x: 50, y: 5.6 },
   html: { x: 50, y: 50 },
+  countdown: { x: 28, y: 30 },
+  countup: { x: 28, y: 30 },
+  stopwatch: { x: 72, y: 30 },
+  calc: { x: 76, y: 70 },
 };
-const BOARD_WIDGET_TYPES_UI: BoardWidgetType[] = ["clock", "date", "lesson", "weather", "timetable", "notice", "quote", "version", "class", "html"];
+const BOARD_WIDGET_TYPES_UI: BoardWidgetType[] = [
+  "clock",
+  "date",
+  "lesson",
+  "weather",
+  "timetable",
+  "notice",
+  "quote",
+  "version",
+  "class",
+  "countdown",
+  "countup",
+  "stopwatch",
+  "calc",
+  "html",
+];
 
 function widgetLabel(type: BoardWidgetType): string {
   return bt(WIDGET_LABEL_KEY[type] || type);
@@ -1251,6 +1415,14 @@ function addWidget(type: BoardWidgetType): void {
     w.w = 28;
     w.h = 14;
   }
+  // （2026-12-25 21:35）倒计时 / 正计时 / 秒表的初始数据
+  if (type === "countdown") {
+    w.data = { title: "", items: [{ id: `cd-${Date.now().toString(36)}`, name: "", target: defaultCountdownTarget() }] };
+  } else if (type === "countup") {
+    w.data = { title: "", since: "" };
+  } else if (type === "stopwatch") {
+    w.data = { title: "", startedAt: 0, elapsedMs: 0 };
+  }
   lb.value.widgets.push(w);
   message.success(bt("wAdded", { name: widgetLabel(type) }));
 }
@@ -1261,6 +1433,119 @@ function resetWidgets(): void {
   askConfirm(bt("wReset"), bt("wResetConfirm"), () => {
     lb.value.widgets = defaultWidgets();
   });
+}
+
+// （2026-12-25 21:36）倒计时 / 正计时 / 秒表：数据挂在 widget.data 上，随 localBoard 自动保存
+function ensureWd(w: BoardWidget): NonNullable<BoardWidget["data"]> {
+  if (!w.data || typeof w.data !== "object") w.data = {};
+  return w.data;
+}
+function defaultCountdownTarget(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(8, 0, 0, 0);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T08:00`;
+}
+function fmtDuration(p: DurationParts): string {
+  const hms = `${two(p.hours)}:${two(p.minutes)}:${two(p.seconds)}`;
+  return p.days > 0 ? `${p.days}${bt("unitDay")} ${hms}` : hms;
+}
+/** 倒计时行的展示数据（依赖 now，每秒刷新） */
+function countdownRows(w: BoardWidget): { id: string; name: string; unset: boolean; passed: boolean; text: string }[] {
+  const items = Array.isArray(w.data?.items) ? w.data!.items! : [];
+  const nowMs = now.value.getTime();
+  return items.map((it) => {
+    const name = (it.name || "").trim() || bt("cdNamePh");
+    const t = parseLocalDateTime(it.target || "");
+    if (!Number.isFinite(t)) return { id: it.id, name, unset: true, passed: false, text: "" };
+    const diff = t - nowMs;
+    if (diff <= 0) return { id: it.id, name, unset: false, passed: true, text: bt("cdOver") };
+    return { id: it.id, name, unset: false, passed: false, text: fmtDuration(splitDuration(diff)) };
+  });
+}
+function countupInfo(w: BoardWidget): { unset: boolean; text: string } {
+  const since = parseLocalDateTime(w.data?.since || "");
+  if (!Number.isFinite(since)) return { unset: true, text: "" };
+  return { unset: false, text: fmtDuration(splitDuration(now.value.getTime() - since)) };
+}
+function stopwatchText(w: BoardWidget): string {
+  const p = splitDuration(stopwatchElapsed(w.data, now.value.getTime()));
+  return `${two(p.hours)}:${two(p.minutes)}:${two(p.seconds)}`;
+}
+function toggleStopwatch(w: BoardWidget): void {
+  const d = ensureWd(w);
+  if (Number(d.startedAt) > 0) {
+    d.elapsedMs = stopwatchElapsed(d, Date.now());
+    d.startedAt = 0;
+  } else {
+    d.startedAt = Date.now();
+  }
+  void saveLocalBoard();
+}
+function resetStopwatch(w: BoardWidget): void {
+  const d = ensureWd(w);
+  d.startedAt = 0;
+  d.elapsedMs = 0;
+  void saveLocalBoard();
+}
+function addCountdownItem(w: BoardWidget): void {
+  const d = ensureWd(w);
+  if (!Array.isArray(d.items)) d.items = [];
+  if (d.items.length >= 12) return;
+  d.items.push({ id: `cd-${Date.now().toString(36)}${Math.floor(Math.random() * 100)}`, name: "", target: defaultCountdownTarget() });
+}
+function removeCountdownItem(w: BoardWidget, idx: number): void {
+  const d = ensureWd(w);
+  if (Array.isArray(d.items)) d.items.splice(idx, 1);
+}
+
+// （2026-12-25 23:15）计算器小组件：每块计算器各自一份内存状态（不写盘，重开看板清零）
+const calcStates = reactive<Record<string, CalcState>>({});
+function calcOf(w: BoardWidget): CalcState {
+  if (!calcStates[w.id]) calcStates[w.id] = newCalcState();
+  return calcStates[w.id];
+}
+function calcKeypress(w: BoardWidget, key: string): void {
+  if (layoutEditing.value) return;
+  calcStates[w.id] = calcPress(calcOf(w), key);
+}
+function calcSign(w: BoardWidget): void {
+  if (layoutEditing.value) return;
+  calcStates[w.id] = calcToggleSign(calcOf(w));
+}
+function calcErrText(err?: string): string {
+  return err === "div0" ? bt("calcDiv0") : bt("calcSyntax");
+}
+// 计算器按键布局（4 列 × 6 行，最后一行「=」跨 3 列）
+const CALC_KEYS: { k: string; cls: string }[] = [
+  { k: "ac", cls: "calc-key--fn" },
+  { k: "del", cls: "calc-key--fn" },
+  { k: "(", cls: "calc-key--fn" },
+  { k: ")", cls: "calc-key--fn" },
+  { k: "7", cls: "" },
+  { k: "8", cls: "" },
+  { k: "9", cls: "" },
+  { k: "÷", cls: "calc-key--op" },
+  { k: "4", cls: "" },
+  { k: "5", cls: "" },
+  { k: "6", cls: "" },
+  { k: "×", cls: "calc-key--op" },
+  { k: "1", cls: "" },
+  { k: "2", cls: "" },
+  { k: "3", cls: "" },
+  { k: "−", cls: "calc-key--op" },
+  { k: "±", cls: "calc-key--fn" },
+  { k: "0", cls: "" },
+  { k: ".", cls: "" },
+  { k: "+", cls: "calc-key--op" },
+  { k: "%", cls: "calc-key--fn" },
+  { k: "=", cls: "calc-key--eq" },
+];
+function calcKeyLabel(k: string): string {
+  if (k === "ac") return "AC";
+  if (k === "del") return "⌫";
+  if (k === "±") return "±";
+  return k;
 }
 
 // 布局编辑模式：在「定制看板 → 控件」点「调整位置」后进入；看板上的控件可直接拖动
@@ -1335,16 +1620,22 @@ function onWidgetPointerUp(e: PointerEvent, w: BoardWidget): void {
   } catch {}
 }
 
+// （2026-12-25 21:50）绑定后选项语义：「自动 / 纯色」在绑定时代表「跟随集控」；且除锁定键外均可改
 const themeOptions = computed(() => [
-  { label: bt("themeAuto"), value: "auto" },
+  { label: isBound.value ? bt("themeFollowConsole") : bt("themeAuto"), value: "auto" },
   { label: bt("themeLight"), value: "light" },
   { label: bt("themeDark"), value: "dark" },
 ]);
-const bgOptions = computed(() => [
-  { label: bt("bgPlain"), value: "plain" },
-  { label: bt("bgBing"), value: "bing" },
-  { label: bt("bgImage"), value: "image" },
-]);
+const bgOptions = computed(() => {
+  const list: { label: string; value: string }[] = [];
+  if (isBound.value) list.push({ label: bt("bgFollowConsole"), value: "follow" });
+  list.push(
+    { label: bt("bgPlain"), value: "plain" },
+    { label: bt("bgBing"), value: "bing" },
+    { label: bt("bgImage"), value: "image" },
+  );
+  return list;
+});
 const themeChoice = computed({
   get: (): string => lb.value.appearance.theme || "auto",
   set: (v: any) => {
@@ -1354,12 +1645,46 @@ const themeChoice = computed({
 const bgChoice = computed({
   get: (): string => {
     const b = lb.value.appearance.bg;
-    return b === "bing" || b === "image" ? b : "plain";
+    if (b === "bing" || b === "image") return b;
+    // 绑定时 "" 表示跟随集控（用 "follow" 选项展示）；本机显式选纯色用 "plain"
+    if (!b && isBound.value) return "follow";
+    return "plain";
   },
   set: (v: any) => {
-    lb.value.appearance.bg = v === "bing" || v === "image" ? v : "";
+    lb.value.appearance.bg = v === "bing" || v === "image" ? v : v === "plain" ? "plain" : "";
   },
 });
+// 公告：本机改过 → noticeCustom；绑定且未锁时可以「恢复跟随集控」
+const noticeModel = computed({
+  get: (): string => {
+    if (!isBound.value) return lb.value.notice;
+    if (isLocked("notice")) return String(c.value.notice || "");
+    return lb.value.noticeCustom ? lb.value.notice : String(c.value.notice || "");
+  },
+  set: (v: string) => {
+    lb.value.notice = String(v ?? "").slice(0, 2000);
+    lb.value.noticeCustom = true;
+  },
+});
+function followConsoleNotice(): void {
+  lb.value.noticeCustom = false;
+}
+// 界面缩放（本机覆盖）：0 = 跟随集控
+const scaleLocked = computed(() => isBound.value && isLocked("scale"));
+const scaleVal = computed<number>({
+  get: () => {
+    const loc = Number(lb.value.appearance.scale) || 0;
+    if (loc > 0) return loc;
+    if (isBound.value) return Math.round(Number(c.value.scale) || 100);
+    return 100;
+  },
+  set: (v: any) => {
+    lb.value.appearance.scale = Math.min(200, Math.max(60, Math.round(Number(v) || 100)));
+  },
+});
+function followConsoleScale(): void {
+  lb.value.appearance.scale = 0;
+}
 
 // 本地课表编辑
 const ttDay = ref(String(new Date().getDay()));
@@ -1406,6 +1731,38 @@ function copyTtToWeekdays(): void {
   message.success(bt("ttCopied"));
 }
 
+// （2026-12-25 23:45）本地课表：从 CSES（ClassIsland 课程表编辑器）YAML 导入，整体替换本机课表
+const csesOpen = ref(false);
+const csesText = ref("");
+const csesFileName = ref("");
+function openCses(): void {
+  csesText.value = "";
+  csesFileName.value = "";
+  csesOpen.value = true;
+}
+function onCsesFile(e: Event): void {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (!f) return;
+  csesFileName.value = f.name;
+  const rd = new FileReader();
+  rd.onload = () => {
+    csesText.value = String(rd.result || "");
+  };
+  rd.readAsText(f);
+}
+function applyCses(): void {
+  const r = csesToLocalTimetable(csesText.value);
+  if (!r.ok) {
+    message.error(r.error === "empty" ? bt("csesEmpty") : r.error === "nodata" ? bt("csesNoData") : bt("csesErr"));
+    return;
+  }
+  lb.value.timetable = (r.timetable || {}) as LocalBoardConfig["timetable"];
+  csesOpen.value = false;
+  ttDay.value = String(new Date().getDay());
+  message.success(bt("csesOk", { n: r.count || 0, days: Object.keys(r.timetable || {}).length }));
+  if (r.skipped) message.info(bt("csesSkipped", { n: r.skipped }));
+}
+
 // 控制台地址
 async function saveConsoleUrl(): Promise<void> {
   const v = consoleUrlDraft.value.trim().replace(/\/+$/, "");
@@ -1426,9 +1783,507 @@ async function saveConsoleUrl(): Promise<void> {
 // ───────────── 捷径 / 全屏 / 设置窗口 ─────────────
 const scOpen = ref(false);
 
-function scRun(fn: () => void): void {
+// （2026-12-27 17:45）捷径面板进出场动画 + 屏幕上拉手势。
+// 以前是 v-if 直接挂载：没有任何过渡；而且底部提示写着「上拉打开捷径」，实际只能点 / 按 ? / 滚轮上滚。
+// 现在：
+//   · 面板 = scAlive 控制挂载（关闭动画播完才卸载）+ scOpen 控制 .is-open（CSS transition 播放入场/退场）；
+//   · 从屏幕底部热区（.pull-zone，或底部的「上拉打开捷径」提示）按住往上拖，面板跟手；松手过阈值就展开，不够就弹回。
+const SC_PULL_MAX = 150; // 拖动跟手的最大位移（px）；到顶 = 完全展开
+const SC_PULL_OPEN = 64; // 松手时拉过这个位移就算打开
+const SC_ANIM_MS = 320; // 关闭动画时长（与 CSS 里的 transition 对齐）
+const scAlive = ref(false); // 面板是否还在 DOM 里
+const scPulling = ref(false); // 正在上拉手势中（面板跟手）
+const scPullDy = ref(0); // 当前拖动了多少 px（向上为正）
+let scPullId = -1; // 当前手势的 pointerId
+let scPullStartY = 0;
+let scPullStartX = 0;
+let scPullDragged = false; // 这次指针交互发生过有效上拉（用于屏蔽松手后的 click）
+let scAliveTimer = 0;
+let scOpenRaf = 0;
+
+const scPullP = computed(() => Math.min(1, Math.max(0, scPullDy.value / SC_PULL_MAX)));
+
+// 只有看板空闲（没有其它浮层 / 弹窗 / 编辑态 / 通知）时才允许上拉
+function scCanPull(): boolean {
+  return (
+    phase.value === "board" &&
+    !scOpen.value &&
+    !scPulling.value &&
+    !wheelOpen.value &&
+    !timerOpen.value &&
+    !bbOpen.value &&
+    !anOpen.value &&
+    !layoutEditing.value &&
+    !activeNotify.value &&
+    !czOpen.value &&
+    !feedbackOpen.value &&
+    !pairOpen.value &&
+    !ntOpen.value &&
+    !pickOpen.value
+  );
+}
+
+// 打开：先以「收起」态挂进 DOM，下一帧再加 is-open，CSS transition 才会播放入场动画
+function openShortcuts(): void {
+  if (scOpen.value) return;
+  window.clearTimeout(scAliveTimer);
+  cancelAnimationFrame(scOpenRaf);
+  if (scAlive.value) {
+    // 关闭动画还没播完又打开了：直接切回展开
+    scOpenRaf = requestAnimationFrame(() => {
+      scOpen.value = true;
+    });
+    return;
+  }
+  scAlive.value = true;
+  scOpenRaf = requestAnimationFrame(() => {
+    scOpenRaf = requestAnimationFrame(() => {
+      scOpen.value = true;
+    });
+  });
+}
+
+// 关闭：先播退场动画，播完再卸载
+function closeShortcuts(): void {
+  window.clearTimeout(scAliveTimer);
+  cancelAnimationFrame(scOpenRaf);
+  scOpenRaf = 0;
+  if (!scOpen.value) return;
   scOpen.value = false;
+  scAliveTimer = window.setTimeout(() => {
+    if (!scOpen.value && !scPulling.value) scAlive.value = false;
+  }, SC_ANIM_MS);
+}
+
+function onPullDown(e: PointerEvent): void {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  scPullDragged = false;
+  if (!scCanPull()) return;
+  scPullId = e.pointerId;
+  scPullStartX = e.clientX;
+  scPullStartY = e.clientY;
+  scPullDy.value = 0;
+  try {
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  } catch {
+    /* 某些环境不支持 pointer capture，忽略即可（热区本身在屏幕底部） */
+  }
+}
+
+function onPullMove(e: PointerEvent): void {
+  if (e.pointerId !== scPullId) return;
+  const dy = scPullStartY - e.clientY;
+  const dx = Math.abs(e.clientX - scPullStartX);
+  if (!scPulling.value) {
+    if (dy > 8 && dy > dx) {
+      // 确认是「往上拉」而不是点按 / 横滑
+      scPulling.value = true;
+      scPullDragged = true;
+      window.clearTimeout(scAliveTimer);
+      cancelAnimationFrame(scOpenRaf);
+      scOpenRaf = 0;
+      window.clearTimeout(scAliveTimer);
+      scAlive.value = true;
+    } else {
+      return;
+    }
+  }
+  if (e.cancelable) e.preventDefault();
+  scPullDy.value = Math.max(0, Math.min(dy, SC_PULL_MAX * 1.2));
+}
+
+function onPullUp(e: PointerEvent): void {
+  if (e.pointerId !== scPullId) return;
+  scPullId = -1;
+  if (!scPulling.value) return;
+  const open = scPullDy.value >= SC_PULL_OPEN;
+  scPulling.value = false;
+  scPullDy.value = 0;
+  window.clearTimeout(scAliveTimer);
+  if (open) {
+    // 去掉 inline style、加上 is-open：CSS transition 从当前拖动位置顺势过渡到展开态
+    scOpen.value = true;
+  } else {
+    scAliveTimer = window.setTimeout(() => {
+      if (!scOpen.value && !scPulling.value) scAlive.value = false;
+    }, SC_ANIM_MS);
+  }
+}
+
+function onPullHintClick(): void {
+  // 上拉没到位就松手时，浏览器仍会补一个 click —— 这里不重复触发
+  if (scPullDragged) {
+    scPullDragged = false;
+    return;
+  }
+  openShortcuts();
+}
+
+// 拖动中：面板/遮罩直接跟手（内联样式 + transition:none）；松手后内联样式移除，交给 CSS 过渡
+const scMaskStyle = computed<Record<string, string> | undefined>(() => {
+  if (!scPulling.value || scOpen.value) return undefined;
+  return { opacity: String(scPullP.value), transition: "none" };
+});
+const scPanelStyle = computed<Record<string, string> | undefined>(() => {
+  if (!scPulling.value || scOpen.value) return undefined;
+  const p = scPullP.value;
+  return {
+    opacity: String(p),
+    transform: `translateY(${Math.round((1 - p) * 46)}px) scale(${0.96 + 0.04 * p})`,
+    transition: "none",
+  };
+});
+
+// （2026-12-26 18:50）小黑板（希沃白板风格）/ 全局批注（透明画布覆盖整个看板）。
+// 入口：捷径面板的两个按钮，或快捷键 B / N；两者互斥，Esc 关闭。
+const bbOpen = ref(false);
+const anOpen = ref(false);
+//（2026-12-26 19:30）计时对话框（倒计时 / 计时器）
+const timerOpen = ref(false);
+function openBlackboard(): void {
+  anOpen.value = false;
+  bbOpen.value = true;
+}
+function openAnnotation(): void {
+  bbOpen.value = false;
+  anOpen.value = true;
+}
+
+// （2026-12-25 22:50）捷径 = 居中的快捷启动器（类希沃桌面 / Launchpad）：启动应用、打开文件 / 文件夹 / 链接
+const scItems = ref<BoardShortcut[]>(defaultShortcuts());
+const scEdit = ref(false);
+const lpKindOptions = computed(() => [
+  { value: "app", label: bt("lpKindApp") },
+  { value: "file", label: bt("lpKindFile") },
+  { value: "folder", label: bt("lpKindFolder") },
+  { value: "url", label: bt("lpKindUrl") },
+]);
+
+function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// （2026-12-26 22:15）编辑态重构：不再一进来就摊开 16 行表单，改为「列表 → 点行展开编辑」。
+// 展开行按目标路径折叠（同路径视为同一快捷方式），新增行保持展开；新增/删除后列表实时刷新。
+const scExpanded = ref<string>("");
+const scEditing = computed<BoardShortcut[]>(() =>
+  scItems.value.filter((s) => pickKey(s) === scExpanded.value),
+);
+
+// （2026-12-26 20:30）快捷应用：从「开始菜单 / 桌面」选择 + 图标（系统图标 / 网页 favicon，失败回退首字母磁贴）
+const pickOpen = ref(false);
+const pickLoading = ref(false);
+const pickLoaded = ref(false);
+const pickApps = ref<ShortcutApp[]>([]);
+const pickSel = ref<string[]>([]);
+const pickQuery = ref("");
+const pickSource = ref<"all" | "startmenu" | "desktop">("all");
+const pickBusy = ref(false);
+const iconTried = new Set<string>();
+const pickSourceOptions = computed<{ value: "all" | "startmenu" | "desktop"; label: string }[]>(() => [
+  { value: "all", label: bt("lpPickSrcAll") },
+  { value: "startmenu", label: bt("lpPickSrcStart") },
+  { value: "desktop", label: bt("lpPickSrcDesktop") },
+]);
+
+function pickKey(a: { kind: string; target: string }): string {
+  return (a.kind + "|" + a.target).toLowerCase();
+}
+function pickSourceLabel(src: string): string {
+  if (src.startsWith("desktop")) return bt("lpPickSrcDesktop");
+  return bt("lpPickSrcStart");
+}
+const pickFiltered = computed(() => {
+  const q = pickQuery.value.trim().toLowerCase();
+  const src = pickSource.value;
+  return pickApps.value.filter((a) => {
+    if (src === "startmenu" && !a.source.startsWith("startmenu")) return false;
+    if (src === "desktop" && !a.source.startsWith("desktop")) return false;
+    if (q && !(a.name.toLowerCase().includes(q) || a.target.toLowerCase().includes(q))) return false;
+    return true;
+  });
+});
+const pickAllOn = computed(
+  () => pickFiltered.value.length > 0 && pickFiltered.value.every((a) => pickSel.value.includes(pickKey(a))),
+);
+
+// （2026-12-26 20:50）列表先出（Rust 只枚举路径），图标由 `shortcut_icon` 分小批并发补齐
+let pickIconRun = 0;
+async function fillPickerIcons(): Promise<void> {
+  const run = ++pickIconRun;
+  const take = async (idx: number): Promise<void> => {
+    const a = pickApps.value[idx];
+    if (!a || a.icon) return;
+    try {
+      const d = await cmd<string>("shortcut_icon", { kind: a.kind, target: a.target });
+      const ic = sanitizeIcon(d);
+      if (ic && run === pickIconRun) pickApps.value[idx] = { ...a, icon: ic };
+    } catch {
+      /* 没图标就保留首字母磁贴 */
+    }
+  };
+  // 第一轮：开始菜单/桌面的 .lnk 用 Shell 图标（每个约 5–20ms；串行——并发调 SHGetFileInfoW 有个别条目卡死）
+  const apps: number[] = [];
+  pickApps.value.forEach((a, i) => {
+    if (!a.icon && a.kind === "app") apps.push(i);
+  });
+  for (let i = 0; i < apps.length && run === pickIconRun; i++) await take(apps[i]);
+  if (run !== pickIconRun) return;
+  // 第二轮：.url 网页快捷方式走 favicon 抓取（有网络超时，先补前 24 个；其余添加后再补）
+  const urls: number[] = [];
+  pickApps.value.forEach((a, i) => {
+    if (!a.icon && a.kind === "url") urls.push(i);
+  });
+  let ui = 0;
+  const urlWorker = async (): Promise<void> => {
+    while (ui < Math.min(urls.length, 24) && run === pickIconRun) await take(urls[ui++]);
+  };
+  await Promise.all(Array.from({ length: 4 }, () => urlWorker()));
+}
+
+async function openAppPicker(): Promise<void> {
+  pickOpen.value = true;
+  pickQuery.value = "";
+  pickSource.value = "all";
+  pickSel.value = [];
+  if (pickLoaded.value) {
+    void fillPickerIcons();
+    return;
+  }
+  pickLoading.value = true;
+  try {
+    const r = await cmd<ShortcutApp[]>("list_shortcut_apps");
+    pickApps.value = Array.isArray(r) ? r : [];
+    pickLoaded.value = true;
+    void fillPickerIcons();
+  } catch (e) {
+    pickApps.value = [];
+    message.error(bt("lpPickLoadFail", { msg: toBridgeError(e).message }));
+  } finally {
+    pickLoading.value = false;
+  }
+}
+
+function closeAppPicker(): void {
+  pickOpen.value = false;
+  pickSel.value = [];
+}
+
+function togglePick(a: ShortcutApp): void {
+  const k = pickKey(a);
+  const i = pickSel.value.indexOf(k);
+  if (i >= 0) pickSel.value.splice(i, 1);
+  else pickSel.value.push(k);
+}
+
+function pickSelectAll(): void {
+  const keys = pickFiltered.value.map(pickKey);
+  if (pickAllOn.value) {
+    pickSel.value = pickSel.value.filter((k) => !keys.includes(k));
+  } else {
+    const set = new Set(pickSel.value);
+    for (const k of keys) set.add(k);
+    pickSel.value = Array.from(set);
+  }
+}
+
+async function doPickApps(): Promise<void> {
+  if (pickBusy.value) return;
+  const chosen = pickApps.value.filter((a) => pickSel.value.includes(pickKey(a)));
+  if (!chosen.length) return;
+  pickBusy.value = true;
+  const existing = new Set(scItems.value.map((s) => pickKey(s)));
+  let added = 0;
+  for (const a of chosen) {
+    const k = pickKey(a);
+    if (existing.has(k)) continue;
+    existing.add(k);
+    scItems.value.push({
+      id: newShortcutId(),
+      name: a.name.slice(0, 60),
+      kind: a.kind,
+      target: a.target,
+      args: "",
+      icon: sanitizeIcon(a.icon),
+    });
+    added++;
+  }
+  pickBusy.value = false;
+  closeAppPicker();
+  if (added) {
+    saveShortcuts();
+    message.success(bt("lpPickAdded", { n: added }));
+    void ensureShortcutIcons();
+  } else {
+    message.info(bt("lpPickDup"));
+  }
+}
+
+/** 缺图标的逐条补齐（网页 favicon / 系统 Shell 图标）；失败就保留首字母磁贴，不反复重试 */
+async function ensureShortcutIcons(): Promise<void> {
+  let changed = false;
+  for (const s of scItems.value) {
+    if (s.icon || !String(s.target || "").trim()) continue;
+    const key = s.kind + "|" + s.target;
+    if (iconTried.has(key)) continue;
+    iconTried.add(key);
+    try {
+      const icon = sanitizeIcon(await cmd<string>("shortcut_icon", { kind: s.kind, target: s.target }));
+      if (icon) {
+        s.icon = icon;
+        changed = true;
+      }
+    } catch {
+      /* 取不到 → 保留默认字母磁贴 */
+    }
+  }
+  if (changed) saveShortcuts();
+}
+
+async function fetchShortcutIcon(s: BoardShortcut): Promise<void> {
+  const tgt = String(s.target || "").trim();
+  if (!tgt) return;
+  iconTried.add(s.kind + "|" + tgt);
+  try {
+    const icon = sanitizeIcon(await cmd<string>("shortcut_icon", { kind: s.kind, target: tgt }));
+    if (icon && s.target.trim() === tgt) {
+      s.icon = icon;
+      saveShortcuts();
+    }
+  } catch {
+    /* 取不到图标不影响使用 */
+  }
+}
+
+function onShortcutTargetBlur(s: BoardShortcut): void {
+  if (!String(s.target || "").trim()) return;
+  if (s.icon) return;
+  void fetchShortcutIcon(s);
+}
+
+function onShortcutKindChange(s: BoardShortcut): void {
+  s.icon = "";
+  saveShortcuts();
+  if (String(s.target || "").trim()) void fetchShortcutIcon(s);
+}
+
+function saveShortcuts(): void {
+  const snapshot = scItems.value.map((s) => ({ ...s }));
+  const next: LocalSettings = { ...localSettings.value, shortcuts: { items: snapshot } };
+  localSettings.value = next;
+  void cmd("local_settings_set", { settings: next })
+    .then(() => emitSettingsChanged(next))
+    .catch((e) => message.error(bt("saveFailed", { msg: toBridgeError(e).message })));
+}
+
+function addShortcut(): void {
+  const s = { id: newShortcutId(), name: "", kind: "app" as const, target: "", args: "" };
+  scItems.value.push(s);
+  // （2026-12-26 22:18）新增行直接展开编辑
+  scExpanded.value = pickKey(s);
+}
+
+// （2026-12-25 22:55）编辑态切换：退出编辑时统一落盘；点「添加快捷方式」磁贴直接进入编辑并新增一行
+function toggleScEdit(): void {
+  if (scEdit.value) saveShortcuts();
+  scEdit.value = !scEdit.value;
+}
+function startAddShortcut(): void {
+  scEdit.value = true;
+  addShortcut();
+}
+
+function removeShortcut(id: string): void {
+  const target = scItems.value.find((s) => s.id === id);
+  if (!target) return;
+  // （2026-12-26 22:31）删除捷径加二次确认：自动保存 + 破坏性操作，误删成本高
+  Modal.confirm({
+    title: bt("lpDeleteConfirmTitle"),
+    content: bt("lpDeleteConfirmMsg"),
+    okText: bt("lpDelete"),
+    okButtonProps: { danger: true },
+    cancelText: bt("lpCancel"),
+    onOk: () => {
+      scItems.value = scItems.value.filter((s) => s.id !== id);
+      if (scExpanded.value === pickKey(target)) scExpanded.value = "";
+      saveShortcuts();
+    },
+  });
+}
+
+async function launchShortcut(s: BoardShortcut): Promise<void> {
+  const target = String(s.target || "").trim();
+  if (!target) {
+    message.warning(bt("lpNoTarget"));
+    return;
+  }
+  const args = String(s.args || "")
+    .split(/\s+/)
+    .filter(Boolean);
+  try {
+    await cmd("launch_shortcut", { kind: s.kind as ShortcutKind, target, args });
+    // （2026-12-25 22:50）启动成功后收起启动器，直接回到看板
+    // （2026-12-27 17:45）走 closeShortcuts()：播完退场动画再卸载
+    closeShortcuts();
+    scEdit.value = false;
+  } catch (e) {
+    message.error(bt("lpLaunchFailed", { msg: toBridgeError(e).message }));
+  }
+}
+
+function scRun(fn: () => void): void {
+  // （2026-12-27 17:45）关面板走退场动画
+  closeShortcuts();
   fn();
+}
+
+// （2026-12-26 20:50）按住 Tab 的「游戏轮盘」快捷栏：和「?」捷径面板共用同一份 scItems，互不冲突。
+const wheelOpen = ref(false);
+const wheelHover = ref(-1);
+let wheelBlurTimer = 0;
+function closeWheel(): void {
+  window.clearTimeout(wheelBlurTimer);
+  wheelBlurTimer = 0;
+  wheelOpen.value = false;
+  wheelHover.value = -1;
+}
+function canOpenWheel(): boolean {
+  return (
+    phase.value === "board" &&
+    !timerOpen.value &&
+    !bbOpen.value &&
+    !anOpen.value &&
+    !layoutEditing.value &&
+    !activeNotify.value &&
+    !scOpen.value &&
+    !czOpen.value &&
+    !feedbackOpen.value &&
+    !pairOpen.value &&
+    !ntOpen.value &&
+    !pickOpen.value
+  );
+}
+function pickWheelItem(s: BoardShortcut): void {
+  closeWheel();
+  void launchShortcut(s);
+}
+function onKeyup(e: KeyboardEvent): void {
+  if (e.key !== "Tab" || !wheelOpen.value) return;
+  e.preventDefault();
+  const it = scItems.value[wheelHover.value];
+  closeWheel();
+  if (it) void launchShortcut(it);
+}
+function onWindowBlur(): void {
+  // （2026-12-26 21:50）失焦后延迟 260ms 再收起轮盘：部分输入路径会在「松开 Tab」的同一瞬间先触发一次
+  // blur（窗口被重新激活 / 自动化注入），立刻 closeWheel 会让紧跟其后的 keyup 读到 wheelOpen=false 而吞掉启动；
+  // 正常 Alt+Tab 切走时 260ms 后仍会收起，不会留一个卡在屏幕上的轮盘。
+  if (!wheelOpen.value) return;
+  window.clearTimeout(wheelBlurTimer);
+  wheelBlurTimer = window.setTimeout(() => {
+    wheelBlurTimer = 0;
+    if (wheelOpen.value) closeWheel();
+  }, 260);
 }
 
 async function openSettings(): Promise<void> {
@@ -1449,17 +2304,183 @@ function onWheel(e: WheelEvent): void {
   if (layoutEditing.value) return;
   const el = e.target as HTMLElement | null;
   if (el && el.closest && el.closest(".island-list, .ant-drawer, .ant-modal-root, .ant-modal-wrap")) return;
-  if (czOpen.value || ntOpen.value || scOpen.value || pairOpen.value || activeNotify.value) return;
-  scOpen.value = true;
+  if (czOpen.value || ntOpen.value || scOpen.value || pairOpen.value || activeNotify.value || bbOpen.value || anOpen.value || timerOpen.value || wheelOpen.value || scPulling.value) return;
+  // （2026-12-27 17:45）走 openShortcuts()：播放入场动画
+  openShortcuts();
+}
+
+// （2026-12-25 22:12）捷径面板改为可点击的编号菜单：1–7 数字键直达，? 打开面板，Esc 关闭当前浮层。
+function scAction(n: number): void {
+  const run = (fn: () => void): void => {
+    closeShortcuts();
+    fn();
+  };
+  switch (n) {
+    case 1: run(() => openCustomize()); break;
+    case 2: run(openNotify); break;
+    case 3: run(() => void refreshAux()); break;
+    case 4: if (isBound.value) run(restartSync); else run(openPair); break;
+    case 5: run(() => void toggleFullscreen()); break;
+    case 6: run(() => void openSettings()); break;
+    case 7: run(openFeedback); break;
+    case 8: run(openBlackboard); break;
+    case 9: run(openAnnotation); break;
+    case 10: run(() => { timerOpen.value = true; }); break;
+  }
+}
+
+// ───────────── 提交反馈（2026-12-25 22:12） ─────────────
+const feedbackOpen = ref(false);
+const fbText = ref("");
+const fbMsg = ref("");
+const fbBusy = ref(false);
+
+function feedbackEnv(): string {
+  return [
+    `看板版本: v${appVersion.value} (${buildCommit} | ${buildDate})`,
+    `DeviceID: ${installationId.value}`,
+    `平台: windows · 语言 ${lang.value}`,
+    `已绑定集控: ${isBound.value ? "是" : "否"}`,
+  ].join("\n");
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function openFeedback(): void {
+  fbMsg.value = "";
+  feedbackOpen.value = true;
+}
+
+async function submitFeedback(): Promise<void> {
+  const text = fbText.value.trim();
+  if (!text) {
+    fbMsg.value = bt("fbEmpty");
+    return;
+  }
+  if (fbBusy.value) return;
+  fbBusy.value = true;
+  const title = "[看板反馈] " + text.split("\n")[0].slice(0, 60);
+  const body = `${text}\n\n---\n${feedbackEnv()}`;
+  const url = `https://github.com/HeyCrab3/MornheIsland/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  const copied = await copyToClipboard(`标题：${title}\n\n${body}`);
+  let opened = false;
+  try {
+    await cmd("open_url", { url });
+    opened = true;
+  } catch {}
+  fbBusy.value = false;
+  if (opened) fbMsg.value = copied ? bt("fbOpened") : bt("fbOpenedNoCopy");
+  else fbMsg.value = copied ? bt("fbCopied") : bt("fbCopyFailed");
+}
+
+async function copyFeedbackEnv(): Promise<void> {
+  const ok = await copyToClipboard(feedbackEnv());
+  fbMsg.value = ok ? bt("fbEnvCopied") : bt("fbCopyFailed");
 }
 
 function onKeydown(e: KeyboardEvent): void {
+  const el = e.target as HTMLElement | null;
+  const typing =
+    !!el &&
+    (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable === true);
+  if (e.key === "Tab") {
+    //（2026-12-26 20:50）按住 Tab 呼出轮盘（松开在 onKeyup 里选中启动）
+    if (wheelOpen.value) {
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (canOpenWheel() && scItems.value.length) {
+      e.preventDefault();
+      wheelHover.value = -1;
+      wheelOpen.value = true;
+    }
+    return;
+  }
   if (e.key === "F11") {
     e.preventDefault();
     void toggleFullscreen();
   } else if (e.key === "Escape") {
-    if (layoutEditing.value) finishLayoutEdit(false);
+    if (wheelOpen.value) closeWheel();
+    else if (timerOpen.value) timerOpen.value = false;
+    else if (bbOpen.value) bbOpen.value = false;
+    else if (anOpen.value) anOpen.value = false;
+    else if (layoutEditing.value) finishLayoutEdit(false);
     else if (activeNotify.value) closeNotify();
+    else if (scOpen.value) closeShortcuts();
+    else if (czOpen.value) czOpen.value = false;
+    else if (feedbackOpen.value) feedbackOpen.value = false;
+    else if (pairOpen.value) pairOpen.value = false;
+    else if (ntOpen.value) ntOpen.value = false;
+  } else if (wheelOpen.value) {
+    // 轮盘打开时：数字 1–8 直接启动对应扇区
+    if (/^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const witem = scItems.value[Number(e.key) - 1];
+      if (witem) {
+        e.preventDefault();
+        pickWheelItem(witem);
+      }
+    }
+  } else if (!typing && scOpen.value && !scEdit.value && /^[1-9]$/.test(e.key)) {
+    const item = scItems.value[Number(e.key) - 1];
+    if (item) {
+      e.preventDefault();
+      void launchShortcut(item);
+    }
+  } else if (!typing && (e.key === "?" || (e.shiftKey && e.code === "Slash"))) {
+    if (!czOpen.value && !ntOpen.value && !pairOpen.value && !feedbackOpen.value && !layoutEditing.value && !bbOpen.value && !anOpen.value && !timerOpen.value && !wheelOpen.value) {
+      e.preventDefault();
+      // （2026-12-27 17:45）走 openShortcuts()：播放入场动画
+      openShortcuts();
+    }
+  } else if (
+    !typing &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !czOpen.value &&
+    !ntOpen.value &&
+    !pairOpen.value &&
+    !feedbackOpen.value &&
+    !layoutEditing.value &&
+    !scOpen.value &&
+    !wheelOpen.value
+  ) {
+    // （2026-12-26 18:50）B = 小黑板（开关），N = 全局批注（开关）
+    const k = e.key.toLowerCase();
+    if (k === "b") {
+      e.preventDefault();
+      if (bbOpen.value) bbOpen.value = false;
+      else if (!anOpen.value) openBlackboard();
+    } else if (k === "n") {
+      e.preventDefault();
+      if (anOpen.value) anOpen.value = false;
+      else if (!bbOpen.value) openAnnotation();
+    } else if (k === "t") {
+      //（2026-12-26 19:30）T = 计时（倒计时 / 计时器）
+      e.preventDefault();
+      timerOpen.value = !timerOpen.value;
+    }
   }
 }
 
@@ -1468,6 +2489,8 @@ function applyLocalSettings(s: LocalSettings): void {
   const incoming: LocalSettings = s || {};
   const prevApiBase = String(localSettings.value.apiBaseUrl || "");
   localSettings.value = incoming;
+  // （2026-12-25 22:50）快捷启动器：设置窗口回来的本地设置里带着 shortcuts，这里同步
+  scItems.value = normalizeShortcuts((incoming as any).shortcuts);
   consoleUrlDraft.value = String(incoming.consoleBaseUrl || "");
   const nl = getLocalBoard(incoming);
   if (JSON.stringify(nl) !== lbJson()) {
@@ -1486,8 +2509,26 @@ let quoteTimer: number | undefined;
 let unSettings: (() => void) | null = null;
 let unReload: (() => void) | null = null;
 
+// （2026-12-25 22:20）时钟校准：每次打开看板 / 窗口重新获得焦点 / 系统休眠唤醒后立即与系统时间对齐；
+// 250ms 轮询但只在「秒」变化时更新，秒跳变不再累积误差。
+let lastTickAt = 0;
+function syncClockNow(): void {
+  const real = Date.now();
+  lastTickAt = real;
+  now.value = new Date(real);
+}
+
+function onVisibilityResync(): void {
+  if (typeof document !== "undefined" && !document.hidden) syncClockNow();
+}
+
 function onClockTick(): void {
-  now.value = new Date();
+  const real = Date.now();
+  const stalled = lastTickAt > 0 && real - lastTickAt > 2500;
+  const secChanged = Math.floor(real / 1000) !== Math.floor(now.value.getTime() / 1000);
+  lastTickAt = real;
+  if (stalled || secChanged) now.value = new Date(real);
+  else return;
   const day = ymd(now.value);
   if (day !== lastDay) {
     const first = !lastDay;
@@ -1506,6 +2547,7 @@ async function bootApp(): Promise<void> {
     appVersion.value = String((info as any).appVersion || "0.1.0");
     const ls: LocalSettings = info.localSettings || {};
     localSettings.value = ls;
+    scItems.value = normalizeShortcuts((ls as any).shortcuts);
     consoleUrlDraft.value = String(ls.consoleBaseUrl || "");
     lang.value = normalizeLang(ls.language) || detectLang();
     const nl = getLocalBoard(ls);
@@ -1615,8 +2657,9 @@ watch(
 );
 
 onMounted(async () => {
-  now.value = new Date();
-  clockTimer = window.setInterval(onClockTick, 1000);
+  syncClockNow();
+  logEvent("info", `时钟校准 ${new Date().toISOString()}`);
+  clockTimer = window.setInterval(onClockTick, 250);
   weatherTimer = window.setInterval(() => {
     if (phase.value === "board") void loadWeather(false);
   }, 5 * 60 * 1000);
@@ -1625,7 +2668,12 @@ onMounted(async () => {
   }, 30 * 60 * 1000);
   document.documentElement.classList.toggle("mi-dark", effTheme.value === "dark");
   window.addEventListener("keydown", onKeydown);
+  window.addEventListener("keyup", onKeyup);
+  window.addEventListener("blur", onWindowBlur);
   window.addEventListener("wheel", onWheel, { passive: true });
+  // （2026-12-25 22:20）切回看板 / 窗口重新聚焦 / 从休眠恢复时立即校准时钟
+  window.addEventListener("focus", syncClockNow);
+  document.addEventListener("visibilitychange", onVisibilityResync);
   unSettings = await onSettingsChanged((s) => applyLocalSettings(s || {}));
   if (isTauri) {
     try {
@@ -1634,6 +2682,8 @@ onMounted(async () => {
     } catch {}
   }
   await bootApp();
+  // （2026-12-26 20:35）启动后补齐捷径图标（缺失的网页 favicon / 系统图标）
+  void ensureShortcutIcons();
 });
 
 onBeforeUnmount(() => {
@@ -1644,8 +2694,15 @@ onBeforeUnmount(() => {
   if (quoteTimer !== undefined) clearInterval(quoteTimer);
   if (statePersistTimer !== undefined) clearTimeout(statePersistTimer);
   if (saveTimer !== undefined) clearTimeout(saveTimer);
+  // （2026-12-27 17:45）捷径面板动画 / 上拉手势的定时器
+  window.clearTimeout(scAliveTimer);
+  cancelAnimationFrame(scOpenRaf);
   window.removeEventListener("keydown", onKeydown);
+  window.removeEventListener("keyup", onKeyup);
+  window.removeEventListener("blur", onWindowBlur);
   window.removeEventListener("wheel", onWheel);
+  window.removeEventListener("focus", syncClockNow);
+  document.removeEventListener("visibilitychange", onVisibilityResync);
   if (unSettings) unSettings();
   if (unReload) unReload();
   if (typeof document !== "undefined") document.documentElement.classList.remove("mi-dark");
@@ -1662,6 +2719,25 @@ onBeforeUnmount(() => {
     >
       <div class="bg-layer" :style="bgStyle" />
       <div v-if="onImage" class="bg-veil" />
+
+      <!-- （2026-12-25 22:25）自定义标题栏（系统标题栏已禁用）：拖动窗口 / 双击最大化 / 最小化 / 最大化 / 隐藏到托盘 -->
+      <header v-if="!isFullscreen" class="mi-tb" @mousedown="tbDragStart" @dblclick="tbToggleMax">
+        <div class="mi-tb-brand">
+          <img :src="logoUrl" class="mi-tb-logo" alt="" draggable="false" />
+          <span class="mi-tb-name">莫宁岛看板</span>
+        </div>
+        <div class="mi-tb-ctl" @mousedown.stop @dblclick.stop>
+          <button class="mi-tb-btn" type="button" :title="bt('wMin')" :aria-label="bt('wMin')" @click="tbMinimize">
+            <MinusOutlined />
+          </button>
+          <button class="mi-tb-btn" type="button" :title="bt('wMax')" :aria-label="bt('wMax')" @click="tbToggleMax">
+            <SwitcherOutlined v-if="tbMaximized" /><BorderOutlined v-else />
+          </button>
+          <button class="mi-tb-btn mi-tb-btn--close" type="button" :title="bt('wClose')" :aria-label="bt('wClose')" @click="tbHideToTray">
+            <CloseOutlined />
+          </button>
+        </div>
+      </header>
 
       <!-- 启动中 -->
       <div v-if="phase === 'booting'" class="boot">
@@ -1914,6 +2990,97 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- 倒计时（2026-12-25 21:42） -->
+            <div
+              v-else-if="w.type === 'countdown'"
+              class="wg wg-countdown"
+              :class="{ dragging: dragId === w.id, editable: layoutEditing }"
+              :style="{ left: w.x + '%', top: w.y + '%' }"
+              @pointerdown="onWidgetPointerDown($event, w)"
+              @pointermove="onWidgetPointerMove($event, w)"
+              @pointerup="onWidgetPointerUp($event, w)"
+              @pointercancel="onWidgetPointerUp($event, w)"
+            >
+              <div v-if="w.data?.title" class="cd-title">{{ w.data?.title }}</div>
+              <div v-for="r in countdownRows(w)" :key="r.id" class="cd-row" :class="{ 'is-over': r.passed }">
+                <span class="cd-name">{{ r.name }}</span>
+                <span v-if="r.unset" class="cd-val cd-val--unset">{{ bt("cdNoTarget") }}</span>
+                <span v-else class="cd-val">{{ r.text }}</span>
+              </div>
+            </div>
+
+            <!-- 正计时 -->
+            <div
+              v-else-if="w.type === 'countup'"
+              class="wg wg-countup"
+              :class="{ dragging: dragId === w.id, editable: layoutEditing }"
+              :style="{ left: w.x + '%', top: w.y + '%' }"
+              @pointerdown="onWidgetPointerDown($event, w)"
+              @pointermove="onWidgetPointerMove($event, w)"
+              @pointerup="onWidgetPointerUp($event, w)"
+              @pointercancel="onWidgetPointerUp($event, w)"
+            >
+              <div v-if="w.data?.title" class="cd-title">{{ w.data?.title }}</div>
+              <div v-if="countupInfo(w).unset" class="cd-val cd-val--unset">{{ bt("cuNoSince") }}</div>
+              <div v-else class="cd-val cd-val--big">{{ countupInfo(w).text }}</div>
+            </div>
+
+            <!-- 秒表 -->
+            <div
+              v-else-if="w.type === 'stopwatch'"
+              class="wg wg-stopwatch"
+              :class="{ dragging: dragId === w.id, editable: layoutEditing }"
+              :style="{ left: w.x + '%', top: w.y + '%' }"
+              @pointerdown="onWidgetPointerDown($event, w)"
+              @pointermove="onWidgetPointerMove($event, w)"
+              @pointerup="onWidgetPointerUp($event, w)"
+              @pointercancel="onWidgetPointerUp($event, w)"
+            >
+              <div v-if="w.data?.title" class="cd-title">{{ w.data?.title }}</div>
+              <div class="sw-row">
+                <span class="sw-time">{{ stopwatchText(w) }}</span>
+                <span v-if="!layoutEditing" class="sw-actions">
+                  <button type="button" class="sw-btn" @pointerdown.stop @click.stop="toggleStopwatch(w)">
+                    {{ Number(w.data?.startedAt) > 0 ? bt("swPause") : bt("swStart") }}
+                  </button>
+                  <button type="button" class="sw-btn" @pointerdown.stop @click.stop="resetStopwatch(w)">{{ bt("swReset") }}</button>
+                </span>
+              </div>
+            </div>
+
+            <!-- 计算器（2026-12-25 23:15）：直接在看板上点击操作，不进编辑模式 -->
+            <div
+              v-else-if="w.type === 'calc'"
+              class="wg wg-calc"
+              :class="{ dragging: dragId === w.id, editable: layoutEditing }"
+              :style="{ left: w.x + '%', top: w.y + '%' }"
+              @pointerdown="onWidgetPointerDown($event, w)"
+              @pointermove="onWidgetPointerMove($event, w)"
+              @pointerup="onWidgetPointerUp($event, w)"
+              @pointercancel="onWidgetPointerUp($event, w)"
+            >
+              <div class="calc-disp">
+                <div class="calc-expr">{{ calcOf(w).done ? calcOf(w).expr + " =" : "\u00a0" }}</div>
+                <div class="calc-main" :class="{ 'calc-main--err': !!calcOf(w).error }">
+                  {{ calcOf(w).error ? calcErrText(calcOf(w).error) : calcOf(w).disp }}
+                </div>
+              </div>
+              <div class="calc-pad">
+                <button
+                  v-for="kk in CALC_KEYS"
+                  :key="kk.k"
+                  type="button"
+                  class="calc-key"
+                  :class="kk.cls"
+                  :aria-label="calcKeyLabel(kk.k)"
+                  @pointerdown.stop
+                  @click.stop="kk.k === '±' ? calcSign(w) : calcKeypress(w, kk.k)"
+                >
+                  {{ calcKeyLabel(kk.k) }}
+                </button>
+              </div>
+            </div>
+
             <!-- 自定义 HTML（沙盒 iframe：仅允许脚本，无同源/网络凭据/顶部导航权限） -->
             <div
               v-else-if="w.type === 'html'"
@@ -1940,12 +3107,32 @@ onBeforeUnmount(() => {
         <!-- 底部：上拉捷径 / 版权 -->
         <footer class="foot">
           <div class="foot-bottom">
-            <button class="pull-hint" type="button" @click="scOpen = true">
+            <!-- （2026-12-27 17:45）底部提示按钮也支持按住上拉：跟手拖动，松手过阈值展开 -->
+            <button
+              class="pull-hint"
+              type="button"
+              @pointerdown="onPullDown"
+              @pointermove="onPullMove"
+              @pointerup="onPullUp"
+              @pointercancel="onPullUp"
+              @click="onPullHintClick"
+            >
               <UpOutlined /><span>{{ bt("pullHint") }}</span>
             </button>
             <div v-if="creditLine" class="credit" :title="creditLine">{{ creditLine }}</div>
           </div>
         </footer>
+
+        <!-- （2026-12-27 17:45）屏幕上拉热区：从屏幕底部按住往上拖呼出捷径面板（与底部提示 / ? 键 / 滚轮上滚等价） -->
+        <div
+          v-if="!layoutEditing"
+          class="pull-zone"
+          aria-hidden="true"
+          @pointerdown="onPullDown"
+          @pointermove="onPullMove"
+          @pointerup="onPullUp"
+          @pointercancel="onPullUp"
+        />
 
         <!-- 布局编辑模式工具条（2026-12-19 21:08） -->
         <div v-if="layoutEditing" class="lay-bar">
@@ -1956,46 +3143,120 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- 上拉捷径 -->
-        <a-drawer
-          v-model:open="scOpen"
-          placement="bottom"
-          height="auto"
-          :closable="false"
-          :title="null"
-          :body-style="{ padding: '0' }"
-          :root-style="{ fontSize: 'max(15px, 1.15vmin)' }"
+        <!-- （2026-12-27 18:05）布局编辑态：用红色半透明渐变「死区」标出上拉捷径热区。
+             正常模式下这一条会被上拉手势接管（控件放这里会被挡住点击），所以编辑位置时画出来提醒。 -->
+        <div v-if="layoutEditing" class="pull-dead" aria-hidden="true">
+          <span class="pull-dead-tag"><UpOutlined /> {{ bt("pullDeadHint") }}</span>
+        </div>
+
+        <!-- 捷径：居中的快捷启动器（2026-12-25 22:50）：快速启动应用 / 打开文件、文件夹或链接；支持增删改 -->
+        <!-- （2026-12-27 17:45）scAlive 控制挂载（关闭动画播完才卸载），scOpen 控制 .is-open（入场/退场过渡），上拉拖动时内联样式跟手 -->
+        <div
+          v-if="scAlive || scPulling"
+          class="lp-mask"
+          :class="{ 'is-open': scOpen }"
+          :style="scMaskStyle"
+          @click.self="closeShortcuts()"
         >
-          <div class="sc">
-            <div class="sc-grip" />
-            <div class="sc-title">{{ bt("scTitle") }}</div>
-            <div class="sc-grid">
-              <button class="sc-item" type="button" @click="scRun(() => openCustomize())">
-                <SkinOutlined /><span>{{ bt("scCustomize") }}</span>
-              </button>
-              <button class="sc-item" type="button" @click="scRun(openNotify)">
-                <ScanOutlined /><span>{{ bt("scNotify") }}</span>
-              </button>
-              <button class="sc-item" type="button" @click="scRun(() => void refreshAux())">
-                <ReloadOutlined /><span>{{ bt("scRefresh") }}</span>
-              </button>
-              <button v-if="isBound" class="sc-item" type="button" @click="scRun(restartSync)">
-                <ReloadOutlined /><span>{{ bt("scResync") }}</span>
-              </button>
-              <button class="sc-item" type="button" @click="scRun(() => void toggleFullscreen())">
-                <FullscreenExitOutlined v-if="isFullscreen" /><FullscreenOutlined v-else />
-                <span>{{ isFullscreen ? bt("scFsOff") : bt("scFsOn") }}</span>
-              </button>
-              <button class="sc-item" type="button" @click="scRun(() => void openSettings())">
-                <SettingOutlined /><span>{{ bt("scSettings") }}</span>
-              </button>
-              <button v-if="!isBound" class="sc-item" type="button" @click="scRun(openPair)">
-                <CheckOutlined /><span>{{ bt("scPair") }}</span>
-              </button>
+          <div class="lp" role="dialog" aria-modal="true" :aria-label="bt('scTitle')" :style="scPanelStyle">
+            <div class="lp-head">
+              <div class="lp-title"><AppstoreOutlined /><span>{{ bt("scTitle") }}</span></div>
+              <div class="lp-head-actions">
+                <a-button type="text" size="small" class="lp-edit-btn" @click="toggleScEdit"><EditOutlined /> {{ scEdit ? bt("lpDoneEdit") : bt("lpEdit") }}</a-button>
+                <button class="lp-x" type="button" :title="bt('scClose')" @click="closeShortcuts()"><CloseOutlined /></button>
+              </div>
             </div>
-            <button class="sc-close" type="button" @click="scOpen = false">{{ bt("scClose") }}</button>
+
+            <div class="lp-body">
+              <template v-if="!scEdit">
+                <div class="lp-grid">
+                  <button v-for="(s, i) in scItems" :key="s.id" class="lp-tile" type="button" :title="s.target" @click="launchShortcut(s)">
+                    <span class="lp-tile-icon" :class="{ 'lp-tile-icon--img': !!s.icon }" :style="s.icon ? undefined : { background: `hsl(${tileHue(s.id)} 72% 92%)`, color: `hsl(${tileHue(s.id)} 55% 34%)` }">
+                      <img v-if="s.icon" :src="s.icon" alt="" draggable="false" />
+                      <template v-else>{{ tileGlyph(s) }}</template>
+                    </span>
+                    <span class="lp-tile-name">{{ s.name || guessName(s.target) }}</span>
+                    <span v-if="i < 9" class="lp-tile-num">{{ i + 1 }}</span>
+                  </button>
+                  <button class="lp-tile lp-tile--add" type="button" @click="startAddShortcut">
+                    <span class="lp-tile-icon lp-tile-icon--add"><PlusOutlined /></span>
+                    <span class="lp-tile-name">{{ bt("lpAdd") }}</span>
+                  </button>
+                </div>
+                <div v-if="!scItems.length" class="lp-empty">{{ bt("lpEmpty") }}</div>
+              </template>
+
+              <template v-else>
+                <div class="lp-edit">
+                  <div class="lp-list">
+                    <div
+                      v-for="s in scItems"
+                      :key="s.id"
+                      class="lp-item"
+                      :class="{ 'lp-item--open': pickKey(s) === scExpanded }"
+                    >
+                      <button type="button" class="lp-item-main" @click="scExpanded = pickKey(s)">
+                        <span class="lp-row-ico" :class="{ 'lp-row-ico--img': !!s.icon }" :style="s.icon ? undefined : { background: `hsl(${tileHue(s.id)} 72% 92%)`, color: `hsl(${tileHue(s.id)} 55% 34%)` }">
+                          <img v-if="s.icon" :src="s.icon" alt="" draggable="false" />
+                          <template v-else>{{ tileGlyph(s) }}</template>
+                        </span>
+                        <span class="lp-item-name">{{ s.name || guessName(s.target) }}</span>
+                        <span class="lp-item-path">{{ s.target }}</span>
+                        <span class="lp-item-kind">{{ bt("lpKind" + cap(s.kind as string)) }}</span>
+                        <RightOutlined class="lp-item-arrow" :class="{ 'lp-item-arrow--open': pickKey(s) === scExpanded }" />
+                      </button>
+                      <div v-if="pickKey(s) === scExpanded" class="lp-item-form">
+                        <div class="lp-form-row">
+                          <div class="lp-field">
+                            <span class="lp-label">{{ bt("lpNameLabel") }}</span>
+                            <a-input v-model:value="s.name" size="small" :placeholder="bt('lpNamePh')" @change="saveShortcuts" />
+                          </div>
+                          <div class="lp-field">
+                            <span class="lp-label">{{ bt("lpKindLabel") }}</span>
+                            <a-select v-model:value="s.kind" size="small" :options="lpKindOptions" @change="onShortcutKindChange(s)" />
+                          </div>
+                        </div>
+                        <div class="lp-field">
+                          <span class="lp-label">{{ bt("lpTargetLabel") }}</span>
+                          <a-input v-model:value="s.target" size="small" :placeholder="bt('lpTargetPh')" @change="saveShortcuts" @blur="onShortcutTargetBlur(s)" />
+                        </div>
+                        <div v-if="s.kind === 'app'" class="lp-field">
+                          <span class="lp-label">{{ bt("lpArgsLabel") }}</span>
+                          <a-input v-model:value="s.args" size="small" :placeholder="bt('lpArgsPh')" @change="saveShortcuts" />
+                        </div>
+                        <div class="lp-item-actions">
+                          <a-button type="primary" size="small" @click="launchShortcut(s)"><CaretRightOutlined /> {{ bt("lpLaunch") }}</a-button>
+                          <a-button danger size="small" @click="removeShortcut(s.id)"><DeleteOutlined /> {{ bt("lpDelete") }}</a-button>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-if="!scItems.length" class="lp-empty">{{ bt("lpEmpty") }}</div>
+                  </div>
+                  <div class="lp-edit-actions">
+                    <a-button type="text" size="small" @click="openAppPicker"><AppstoreAddOutlined /> {{ bt("lpPickBtn") }}</a-button>
+                    <a-button type="primary" size="small" @click="addShortcut"><PlusOutlined /> {{ bt("lpAddManual") }}</a-button>
+                    <span class="lp-edit-tip">{{ bt("lpEditTip") }}</span>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <div class="lp-sys">
+              <button class="lp-sys-btn" type="button" @click="scAction(1)"><SkinOutlined /> {{ bt("scCustomize") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(2)"><ScanOutlined /> {{ bt("scNotify") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(3)"><ReloadOutlined /> {{ bt("scRefresh") }}</button>
+              <button v-if="isBound" class="lp-sys-btn lp-sys-btn--primary" type="button" @click="scAction(4)"><ReloadOutlined /> {{ bt("scResync") }}</button>
+              <button v-else class="lp-sys-btn lp-sys-btn--primary" type="button" @click="scAction(4)"><CheckOutlined /> {{ bt("scPair") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(5)"><FullscreenExitOutlined v-if="isFullscreen" /><FullscreenOutlined v-else /> {{ isFullscreen ? bt("scFsOff") : bt("scFsOn") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(6)"><SettingOutlined /> {{ bt("scSettings") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(7)"><MessageOutlined /> {{ bt("scFeedback") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(8)"><EditOutlined /> {{ bt("scBlackboard") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(9)"><HighlightOutlined /> {{ bt("scAnnotate") }}</button>
+              <button class="lp-sys-btn" type="button" @click="scAction(10)"><TimerIcon :size="14" /> {{ bt("scTimer") }}</button>
+            </div>
+            <div class="sc-tip">{{ bt("lpHint") }}</div>
           </div>
-        </a-drawer>
+        </div>
 
         <!-- 定制看板 -->
         <a-drawer
@@ -2051,6 +3312,47 @@ onBeforeUnmount(() => {
                       </div>
                       <div class="pane-note">{{ bt("wHtmlHint") }}</div>
                     </template>
+                    <!-- （2026-12-25 21:45）倒计时 / 正计时 / 秒表：在控件列表里直接编辑数据 -->
+                    <template v-else-if="w.type === 'countdown'">
+                      <a-input v-model:value="w.data!.title" size="small" class="mt2" :placeholder="bt('cdTitlePh')" :maxlength="30" />
+                      <div v-for="(it, idx) in w.data!.items" :key="it.id" class="cd-edit-row">
+                        <a-input v-model:value="it.name" size="small" class="cd-edit-name" :placeholder="bt('cdNamePh')" :maxlength="20" />
+                        <a-date-picker
+                          v-model:value="it.target"
+                          size="small"
+                          show-time
+                          format="YYYY-MM-DD HH:mm"
+                          value-format="YYYY-MM-DDTHH:mm"
+                          :placeholder="bt('cdTargetPh')"
+                          :allow-clear="false"
+                        />
+                        <button type="button" class="tt-del" :title="bt('wDelete')" @click="removeCountdownItem(w, idx)">
+                          <DeleteOutlined />
+                        </button>
+                      </div>
+                      <a-button size="small" @click="addCountdownItem(w)"><PlusOutlined /> {{ bt("cdAdd") }}</a-button>
+                    </template>
+                    <template v-else-if="w.type === 'countup'">
+                      <a-input v-model:value="w.data!.title" size="small" class="mt2" :placeholder="bt('cdTitlePh')" :maxlength="30" />
+                      <div class="cd-edit-row">
+                        <a-date-picker
+                          v-model:value="w.data!.since"
+                          size="small"
+                          show-time
+                          format="YYYY-MM-DD HH:mm"
+                          value-format="YYYY-MM-DDTHH:mm"
+                          :placeholder="bt('cuSincePh')"
+                        />
+                      </div>
+                      <div class="pane-note">{{ bt("cuHint") }}</div>
+                    </template>
+                    <template v-else-if="w.type === 'stopwatch'">
+                      <a-input v-model:value="w.data!.title" size="small" class="mt2" :placeholder="bt('cdTitlePh')" :maxlength="30" />
+                      <div class="pane-note">{{ bt("swHint") }}</div>
+                    </template>
+                    <template v-else-if="w.type === 'calc'">
+                      <div class="pane-note">{{ bt("calcHint") }}</div>
+                    </template>
                   </div>
                 </div>
                 <div class="grp">
@@ -2066,7 +3368,7 @@ onBeforeUnmount(() => {
 
               <!-- 内容 -->
               <a-tab-pane key="content" :tab="bt('tabContent')">
-                <div v-if="isBound" class="pane-note pane-note--top">{{ bt("boundFollowNote") }}</div>
+                <div v-if="isBound" class="pane-note pane-note--top">{{ bt("lockNote") }}</div>
                 <div class="grp">
                   <div class="grp-title">{{ bt("standaloneInfo") }}</div>
                   <div class="row2">
@@ -2082,35 +3384,74 @@ onBeforeUnmount(() => {
                   <div class="pane-note">{{ bt("classHint") }}</div>
                 </div>
                 <div class="grp">
-                  <div class="grp-title">{{ bt("itemNotice") }} <span class="grp-hint">Markdown</span></div>
+                  <div class="grp-title">
+                    {{ bt("itemNotice") }} <span class="grp-hint">Markdown</span>
+                    <span v-if="isBound && isLocked('notice')" class="lock-badge">{{ bt("lockedTag") }}</span>
+                  </div>
                   <a-textarea
-                    v-model:value="lb.notice"
+                    v-model:value="noticeModel"
                     :rows="4"
                     :maxlength="2000"
                     :placeholder="bt('noticePh')"
-                    :disabled="isBound"
+                    :disabled="isBound && isLocked('notice')"
                   />
-                  <div class="pane-note">{{ isBound ? bt("noticeBoundHint") : bt("noticeStandaloneHint") }}</div>
+                  <div class="pane-note">
+                    {{
+                      isBound && isLocked("notice")
+                        ? bt("lockedByConsole")
+                        : isBound
+                          ? lb.noticeCustom
+                            ? bt("noticeLocalHint")
+                            : bt("noticeFollowHint")
+                          : bt("noticeStandaloneHint")
+                    }}
+                  </div>
+                  <a-button v-if="isBound && !isLocked('notice') && lb.noticeCustom" size="small" class="mt2" @click="followConsoleNotice">
+                    {{ bt("followConsole") }}
+                  </a-button>
                 </div>
               </a-tab-pane>
 
               <!-- 外观 -->
               <a-tab-pane key="look" :tab="bt('tabLook')">
-                <div v-if="isBound" class="pane-note pane-note--top">{{ bt("boundLookNote") }}</div>
+                <div v-if="isBound" class="pane-note pane-note--top">{{ bt("lockNote") }}</div>
                 <div class="grp">
-                  <div class="grp-title">{{ bt("theme") }}</div>
-                  <a-segmented v-model:value="themeChoice" :options="themeOptions" block :disabled="isBound" />
+                  <div class="grp-title">
+                    {{ bt("theme") }}
+                    <span v-if="isBound && isLocked('theme')" class="lock-badge">{{ bt("lockedTag") }}</span>
+                  </div>
+                  <a-segmented v-model:value="themeChoice" :options="themeOptions" block :disabled="isBound && isLocked('theme')" />
                   <div class="seg-hint">{{ effTheme === "dark" ? bt("themeDark") : bt("themeLight") }}</div>
                 </div>
                 <div class="grp">
-                  <div class="grp-title">{{ bt("bg") }}</div>
-                  <a-segmented v-model:value="bgChoice" :options="bgOptions" block :disabled="isBound" />
+                  <div class="grp-title">
+                    {{ bt("bg") }}
+                    <span v-if="isBound && isLocked('bgType')" class="lock-badge">{{ bt("lockedTag") }}</span>
+                  </div>
+                  <a-segmented v-model:value="bgChoice" :options="bgOptions" block :disabled="isBound && isLocked('bgType')" />
                   <template v-if="bgChoice === 'image'">
-                    <a-input v-model:value="lb.appearance.bgUrl" class="mt2" :disabled="isBound" :placeholder="bt('bgUrlPh')" />
-                    <a-input v-model:value="lb.appearance.bgCredit" class="mt2" :disabled="isBound" :placeholder="bt('bgCreditPh')" />
+                    <a-input v-model:value="lb.appearance.bgUrl" class="mt2" :disabled="isBound && isLocked('bgType')" :placeholder="bt('bgUrlPh')" />
+                    <a-input v-model:value="lb.appearance.bgCredit" class="mt2" :disabled="isBound && isLocked('bgType')" :placeholder="bt('bgCreditPh')" />
                   </template>
                   <div v-else-if="bgChoice === 'bing'" class="pane-note">{{ bt("bingCreditAuto") }}</div>
+                  <div v-else-if="bgChoice === 'follow'" class="pane-note">{{ bt("bgFollowHint") }}</div>
                   <div v-if="onImage && creditLine" class="pane-note">{{ creditLine }}</div>
+                </div>
+                <div class="grp">
+                  <div class="grp-title">
+                    {{ bt("scaleTitle") }}
+                    <span v-if="scaleLocked" class="lock-badge">{{ bt("lockedTag") }}</span>
+                  </div>
+                  <div class="scale-row">
+                    <a-slider v-model:value="scaleVal" class="scale-slider" :min="60" :max="200" :step="5" :disabled="scaleLocked" />
+                    <span class="scale-val">{{ scaleVal }}%</span>
+                  </div>
+                  <div class="pane-note">
+                    {{ scaleLocked ? bt("lockedByConsole") : isBound && !lb.appearance.scale ? bt("scaleFollowConsole") : bt("scaleLocalHint") }}
+                  </div>
+                  <a-button v-if="isBound && !scaleLocked && lb.appearance.scale" size="small" class="mt2" @click="followConsoleScale">
+                    {{ bt("followConsole") }}
+                  </a-button>
                 </div>
               </a-tab-pane>
 
@@ -2133,6 +3474,7 @@ onBeforeUnmount(() => {
                   <a-button size="small" type="primary" ghost @click="addTtRow"><PlusOutlined /> {{ bt("ttAdd") }}</a-button>
                   <a-button size="small" :disabled="!ttRowsOfDay.length" @click="copyTtToWeekdays">{{ bt("ttCopyPrev") }}</a-button>
                   <a-button size="small" danger ghost :disabled="!ttRowsOfDay.length" @click="clearTtDay">{{ bt("ttClear") }}</a-button>
+                  <a-button size="small" @click="openCses"><UploadOutlined /> {{ bt("csesImport") }}</a-button>
                 </div>
                 <div v-if="ttBadCount" class="warn-note">{{ bt("ttBadRow", { n: ttBadCount }) }}</div>
                 <div v-if="!ttRowsOfDay.length" class="empty-box">{{ bt("ttEmptyDay") }}</div>
@@ -2197,6 +3539,33 @@ onBeforeUnmount(() => {
           </div>
         </a-drawer>
 
+        <!-- 本地课表：从 CSES YAML 导入（2026-12-25 23:45） -->
+        <a-modal v-model:open="csesOpen" :title="bt('csesTitle')" :width="560" centered :destroy-on-close="false">
+          <div class="cses-modal">
+            <div class="modal-p">{{ bt("csesHint") }}</div>
+            <div class="cses-file-row">
+              <label class="cses-file-btn">
+                <UploadOutlined /> {{ bt("csesPickFile") }}
+                <input type="file" accept=".yml,.yaml,.txt" hidden @change="onCsesFile" />
+              </label>
+              <span class="cses-file-name">{{ csesFileName || bt("csesNoFile") }}</span>
+            </div>
+            <a-textarea
+              v-model:value="csesText"
+              :rows="10"
+              :placeholder="bt('csesPh')"
+              :maxlength="400000"
+              spellcheck="false"
+              class="cses-text"
+            />
+            <div class="pane-note">{{ bt("csesNote") }}</div>
+          </div>
+          <template #footer>
+            <a-button @click="csesOpen = false">{{ bt("layCancel") }}</a-button>
+            <a-button type="primary" :disabled="!csesText.trim()" @click="applyCses">{{ bt("csesDo") }}</a-button>
+          </template>
+        </a-modal>
+
         <!-- 扫码通知 -->
         <a-modal v-model:open="ntOpen" :title="bt('notifyTitle')" :width="440" centered :footer="null">
           <div class="nt-modal">
@@ -2254,6 +3623,20 @@ onBeforeUnmount(() => {
           </div>
         </a-modal>
 
+        <!-- 提交反馈（2026-12-25 22:15） -->
+        <a-modal v-model:open="feedbackOpen" :title="bt('fbTitle')" :width="520" centered :footer="null">
+          <div class="fb">
+            <div class="modal-p">{{ bt("fbHint") }}</div>
+            <a-textarea v-model:value="fbText" :rows="5" :maxlength="1200" show-count :placeholder="bt('fbPh')" />
+            <div class="btn-row fb-actions">
+              <a-button @click="copyFeedbackEnv"><CopyOutlined /> {{ bt("fbCopyEnv") }}</a-button>
+              <a-button type="primary" :loading="fbBusy" @click="submitFeedback">{{ bt("fbSubmit") }}</a-button>
+            </div>
+            <div v-if="fbMsg" class="fb-msg">{{ fbMsg }}</div>
+            <div class="fb-env">{{ feedbackEnv() }}</div>
+          </div>
+        </a-modal>
+
         <!-- 通知全屏展示 -->
         <transition name="ntf">
           <div v-if="activeNotify" class="nt-overlay" :class="{ urgent: !!activeNotify.urgent }">
@@ -2275,6 +3658,51 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </transition>
+
+        <!-- 全局批注（透明画布覆盖整个看板）/ 小黑板（希沃白板风格）——（2026-12-26 18:50） -->
+        <AnnotationLayer :open="anOpen" :t="bt" @update:open="anOpen = $event" />
+        <Blackboard :open="bbOpen" :t="bt" @update:open="bbOpen = $event" @open-timer="timerOpen = true" />
+        <TimerDialog :open="timerOpen" :t="bt" @update:open="timerOpen = $event" />
+        <!-- （2026-12-26 20:40）按住 Tab 的游戏风轮盘快捷栏 -->
+        <ShortcutWheel :open="wheelOpen" :items="scItems" :t="bt" :hover="wheelHover" @update:hover="wheelHover = $event" @pick="pickWheelItem" />
+
+        <!-- （2026-12-26 20:35）从系统开始菜单 / 桌面挑选快捷应用 -->
+        <a-modal :open="pickOpen" :title="bt('lpPickTitle')" :width="660" :footer="null" :mask-closable="true" wrap-class-name="pk-wrap" @cancel="closeAppPicker">
+          <div class="pk-bar">
+            <a-input v-model:value="pickQuery" size="small" class="pk-search" :placeholder="bt('lpPickSearch')" allow-clear>
+              <template #prefix><SearchOutlined /></template>
+            </a-input>
+            <div class="pk-segs">
+              <button v-for="o in pickSourceOptions" :key="o.value" type="button" class="pk-seg" :class="{ on: pickSource === o.value }" @click="pickSource = o.value">{{ o.label }}</button>
+            </div>
+          </div>
+          <div class="pk-list">
+            <div v-if="pickLoading" class="pk-empty">{{ bt("lpPickLoading") }}</div>
+            <template v-else>
+              <button v-for="a in pickFiltered" :key="pickKey(a)" type="button" class="pk-row" :class="{ on: pickSel.includes(pickKey(a)) }" @click="togglePick(a)">
+                <span class="pk-check"><CheckOutlined v-if="pickSel.includes(pickKey(a))" /></span>
+                <span class="pk-ico">
+                  <img v-if="a.icon" :src="a.icon" alt="" draggable="false" />
+                  <template v-else>{{ a.name.slice(0, 1).toUpperCase() }}</template>
+                </span>
+                <span class="pk-main">
+                  <span class="pk-name">{{ a.name }}</span>
+                  <span class="pk-target">{{ a.target }}</span>
+                </span>
+                <span class="pk-src">{{ pickSourceLabel(a.source) }}</span>
+              </button>
+              <div v-if="!pickFiltered.length" class="pk-empty">{{ bt("lpPickNoResult") }}</div>
+            </template>
+          </div>
+          <div class="pk-foot">
+            <a-button type="text" size="small" @click="pickSelectAll">{{ pickAllOn ? bt("lpPickClear") : bt("lpPickAll") }}</a-button>
+            <span class="pk-count">{{ bt("lpPickCount", { n: pickSel.length }) }}</span>
+            <span class="pk-spacer" />
+            <a-button size="small" @click="closeAppPicker">{{ bt("cancel") }}</a-button>
+            <a-button type="primary" size="small" :disabled="!pickSel.length || pickBusy" @click="doPickApps">{{ bt("lpPickAdd") }}</a-button>
+          </div>
+          <div class="pk-tip">{{ bt("lpPickIconTip") }}</div>
+        </a-modal>
       </template>
     </div>
   </a-config-provider>
@@ -2932,6 +4360,72 @@ html.mi-dark {
   color: var(--mi-text-2);
   background: var(--mi-chip-bg);
 }
+/* （2026-12-27 17:45）屏幕上拉热区：贴在屏幕底部的透明条，按住往上拖呼出捷径面板。
+   z-index 2 低于 .foot（z-index 3）：底部提示按钮仍可正常点击 / 从上拉。 */
+.pull-zone {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(40px, 6.5vh, 64px);
+  z-index: 2;
+  touch-action: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.pull-zone:active { cursor: grabbing; }
+/* 底部一条很淡的渐隐线，提示这一带可以往上拉 */
+.pull-zone::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--mi-line), transparent);
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+.pull-zone:hover::after { opacity: 1; }
+/* （2026-12-27 18:05）布局编辑态「死区」提示：与 .pull-zone 同位置同高度的红色半透明渐变块。
+   只是可视化（pointer-events: none），编辑时仍可把控件拖进这一带，但会看到它落在红区里。 */
+.pull-dead {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(40px, 6.5vh, 64px);
+  z-index: 55;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0 8px, transparent 8px 16px),
+    linear-gradient(to top, rgba(220, 38, 38, 0.5) 0%, rgba(220, 38, 38, 0.26) 55%, rgba(220, 38, 38, 0.06) 100%);
+  border-top: 1px dashed rgba(220, 38, 38, 0.8);
+  box-shadow: 0 -2px 18px rgba(220, 38, 38, 0.18);
+  animation: pullDeadIn 200ms ease both;
+}
+.pull-dead-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.22em 0.85em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.93);
+  color: #b91c1c;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: max(11px, 0.78em);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(127, 29, 29, 0.28);
+}
+@keyframes pullDeadIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
 .credit {
   position: absolute;
   right: 0;
@@ -3493,7 +4987,8 @@ html.mi-dark .warn-note {
 .lay-bar {
   position: fixed;
   left: 50%;
-  bottom: 1.4em;
+  /* （2026-12-27 18:05）抬到底部「死区」红色渐变块上方，别把热区提示盖住 */
+  bottom: calc(clamp(40px, 6.5vh, 64px) + 0.9em);
   transform: translateX(-50%);
   z-index: 60;
   display: flex;
@@ -3516,7 +5011,7 @@ html.mi-dark .warn-note {
   font-size: 0.95em;
 }
 .lay-hint .anticon {
-  color: #e8590c;
+  color: var(--mi-accent);
 }
 .lay-actions {
   display: inline-flex;
@@ -3566,5 +5061,823 @@ html.mi-dark .warn-note {
   flex-wrap: wrap;
   gap: 0.5em;
   margin-top: 0.5em;
+}
+
+/* （2026-12-25 22:00）倒计时 / 正计时 / 秒表 + 键值锁定 UI */
+.lock-badge {
+  display: inline-block;
+  margin-left: 0.5em;
+  padding: 0.08em 0.55em;
+  border-radius: 0.6em;
+  background: rgba(232, 89, 12, 0.12);
+  color: var(--mi-accent, #e8590c);
+  font-size: 0.78em;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.scale-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.scale-slider {
+  flex: 1;
+  min-width: 0;
+}
+.scale-val {
+  width: 4.2em;
+  text-align: right;
+  font-family: var(--font-num, ui-monospace, monospace);
+  font-size: 0.92em;
+  color: var(--mi-text-2);
+}
+.cd-title {
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.68;
+  margin-bottom: 0.4em;
+}
+.cd-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12em;
+}
+.cd-row + .cd-row {
+  margin-top: 0.55em;
+}
+.cd-name {
+  font-size: 1.25em;
+  font-weight: 600;
+  opacity: 0.86;
+}
+.cd-val {
+  font-family: var(--font-num, ui-monospace, monospace);
+  font-size: 2.5em;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.cd-row.is-over .cd-val {
+  color: var(--mi-accent, #e8590c);
+  font-size: 1.5em;
+}
+.cd-val--big {
+  font-size: 3.1em;
+}
+.cd-val--unset {
+  font-family: inherit;
+  font-size: 1.1em;
+  font-weight: 500;
+  opacity: 0.55;
+}
+.sw-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+}
+.sw-time {
+  font-family: var(--font-num, ui-monospace, monospace);
+  font-size: 3.2em;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.sw-actions {
+  display: inline-flex;
+  gap: 0.4em;
+}
+.sw-btn {
+  border: 1px solid var(--mi-line, rgba(27, 26, 23, 0.14));
+  background: var(--mi-card, rgba(255, 255, 255, 0.6));
+  color: inherit;
+  border-radius: 0.7em;
+  padding: 0.45em 0.85em;
+  font-size: 0.95em;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.sw-btn:hover {
+  border-color: var(--mi-accent, #e8590c);
+  color: var(--mi-accent, #e8590c);
+}
+.cd-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.5em;
+}
+.cd-edit-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 计算器小组件（2026-12-25 23:15） */
+.wg-calc {
+  width: 21em;
+  padding: 0.95em 1em 1em;
+  border-radius: 1.4em;
+  background: var(--mi-card, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--mi-card-line, rgba(27, 26, 23, 0.08));
+  box-shadow: var(--mi-shadow, 0 10px 30px rgba(27, 26, 23, 0.1));
+  backdrop-filter: blur(16px);
+  color: var(--mi-text, #1b1a17);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  transition: opacity 0.2s ease;
+}
+/* 非编辑模式下计算器胶囊化拖动手柄：留出顶部细条便于用鼠标拖动 */
+.wg-calc::before {
+  content: "";
+  display: block;
+  width: 2.6em;
+  height: 0.28em;
+  margin: 0 auto 0.45em;
+  border-radius: 999px;
+  background: var(--mi-line, rgba(27, 26, 23, 0.14));
+  opacity: 0.9;
+}
+.wg-calc.editable::before {
+  background: var(--mi-accent, #e8590c);
+}
+.calc-disp {
+  padding: 0 0.25em 0.5em;
+  text-align: right;
+  overflow: hidden;
+}
+.calc-expr {
+  min-height: 1.25em;
+  font-size: 0.85em;
+  line-height: 1.25;
+  color: var(--mi-text-3, #a49c8c);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.calc-main {
+  font-size: 2.25em;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calc-main--err {
+  font-size: 1.35em;
+  color: #c0392b;
+}
+.calc-pad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.42em;
+}
+.calc-key {
+  height: 2.55em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0.8em;
+  background: var(--mi-chip-bg, rgba(27, 26, 23, 0.07));
+  color: var(--mi-text, #1b1a17);
+  font-size: 1.08em;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    transform 0.06s ease;
+}
+.calc-key:hover {
+  background: var(--mi-accent-soft, rgba(232, 89, 12, 0.12));
+}
+.calc-key:active {
+  transform: scale(0.96);
+}
+.calc-key--fn {
+  color: var(--mi-text-2, #6f6a5f);
+  font-size: 0.95em;
+  font-weight: 500;
+}
+.calc-key--op {
+  color: var(--mi-accent, #e8590c);
+  font-size: 1.22em;
+  font-weight: 700;
+}
+.calc-key--eq {
+  grid-column: span 3;
+  background: var(--mi-accent, #e8590c);
+  color: #fff;
+  font-weight: 700;
+}
+.calc-key--eq:hover {
+  background: var(--mi-accent, #e8590c);
+  filter: brightness(1.06);
+}
+
+/* 捷径面板编号 + 提交反馈（2026-12-25 22:15） */
+.sc-item {
+  position: relative;
+}
+.sc-num {
+  position: absolute;
+  top: 0.45em;
+  left: 0.5em;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num, ui-monospace, monospace);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--mi-text-2);
+  background: var(--mi-chip-bg);
+}
+.sc-tip {
+  font-size: 0.8em;
+  color: var(--mi-text-2);
+  text-align: center;
+}
+.fb {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+}
+.fb-actions {
+  justify-content: flex-end;
+}
+.fb-msg {
+  font-size: 0.9em;
+  color: var(--mi-accent);
+}
+.fb-env {
+  white-space: pre-wrap;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.78em;
+  line-height: 1.6;
+  color: var(--mi-text-2);
+  background: var(--mi-chip-bg);
+  border-radius: 0.6em;
+  padding: 0.6em 0.8em;
+}
+
+/* （2026-12-25 22:25）自定义标题栏（系统标题栏已禁用）：品牌区可拖动（整个条拖动），右侧三颗窗口按钮 */
+.mi-tb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 30px;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 10px;
+  color: var(--mi-text-2);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mi-board.on-image .mi-tb {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+}
+.mi-tb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+}
+.mi-tb-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: block;
+}
+.mi-tb-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.mi-tb-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.mi-tb-btn {
+  width: 36px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.mi-tb-btn:hover {
+  background: var(--mi-chip-bg);
+  color: var(--mi-text);
+}
+.mi-tb-btn--close:hover {
+  background: #e5484d;
+  color: #fff;
+}
+.mi-tb-btn:focus-visible {
+  outline: 2px solid var(--mi-accent);
+  outline-offset: 1px;
+}
+
+/* （2026-12-25 22:50）捷径 → 居中快捷启动器（类希沃桌面 / Launchpad） */
+.lp-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vh, 40px);
+  background: rgba(20, 18, 14, 0.42);
+  backdrop-filter: blur(8px);
+  /* （2026-12-27 17:45）进出场动画：JS 先挂载收起态，下一帧加 .is-open 才展开；拖动时内联样式接管 */
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.lp-mask.is-open { opacity: 1; }
+.lp {
+  width: min(900px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  padding: 18px 20px 14px;
+  background: var(--mi-card);
+  border: 1px solid var(--mi-card-line);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.35);
+  color: var(--mi-text);
+  backdrop-filter: blur(22px);
+  /* （2026-12-27 17:45）面板从下方浮起 + 轻微放大；退场反向 */
+  opacity: 0;
+  transform: translateY(46px) scale(0.96);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+.lp-mask.is-open .lp { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-mask,
+  .lp-mask .lp { transition-duration: 1ms; }
+}
+/* 面板自身滚动：标题栏与底部操作条固定，列表区滚动（2026-12-26 22:15） */
+.lp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.lp::-webkit-scrollbar { width: 10px; }
+.lp::-webkit-scrollbar-thumb { background: var(--mi-line); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+.lp::-webkit-scrollbar-thumb:hover { background: var(--mi-text-3); background-clip: padding-box; }
+.lp::-webkit-scrollbar-track { background: transparent; }
+.lp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.lp-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.lp-title .anticon {
+  color: var(--mi-accent);
+  font-size: 16px;
+}
+.lp-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lp-x {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mi-text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.lp-x:hover {
+  background: var(--mi-chip-bg);
+  color: var(--mi-text);
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 6px;
+  padding: 6px 2px 8px;
+}
+@media (max-width: 720px) {
+  .lp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.lp-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.lp-tile:hover {
+  background: var(--mi-chip-bg);
+  transform: translateY(-1px);
+}
+.lp-tile:focus-visible {
+  outline: 2px solid #f07b2c;
+  outline-offset: 1px;
+}
+.lp-tile-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 6px 14px rgba(0, 0, 0, 0.08);
+}
+.lp-tile-icon--add {
+  background: var(--mi-chip-bg);
+  color: var(--mi-text-2);
+  border: 1px dashed var(--mi-card-line);
+  box-shadow: none;
+  font-size: 20px;
+}
+.lp-tile-name {
+  max-width: 100%;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--mi-text);
+}
+.lp-tile-num {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mi-text-2);
+  opacity: 0.55;
+}
+.lp-empty {
+  padding: 18px 0;
+  text-align: center;
+  color: var(--mi-text-2);
+  font-size: 13px;
+}
+.lp-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lp-list { display: flex; flex-direction: column; gap: 8px; }
+.lp-form-row { display: grid; grid-template-columns: 1.6fr 0.9fr; gap: 8px; }
+.lp-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lp-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--mi-text-3); }
+.lp-item-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px; }
+.lp-item-actions { display: flex; justify-content: space-between; align-items: center; }
+.lp-item { border: 1px solid var(--mi-card-line); border-radius: 12px; background: var(--mi-chip-bg); overflow: hidden; transition: border-color 0.15s ease, background 0.15s ease; }
+.lp-item:hover { border-color: var(--mi-line); }
+.lp-item--open { border-color: var(--mi-accent); background: var(--mi-accent-soft); }
+.lp-item-main { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; background: transparent; color: var(--mi-text); cursor: pointer; text-align: left; }
+.lp-item-name { flex: 0 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-item-path { flex: 1 1 auto; min-width: 0; font-size: 11.5px; color: var(--mi-text-3); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-item-kind { flex: 0 0 auto; font-size: 11px; color: var(--mi-text-3); background: var(--mi-card); border: 1px solid var(--mi-card-line); border-radius: 999px; padding: 1px 8px; }
+.lp-item-arrow { flex: 0 0 auto; color: var(--mi-text-3); transition: transform 0.15s ease; }
+.lp-item-arrow--open { transform: rotate(90deg); color: var(--mi-accent); }
+.lp-item-form { display: grid; grid-template-columns: 1.4fr 0.8fr 2.6fr 1.4fr; gap: 8px; align-items: center; padding: 2px 10px 10px; }
+@media (max-width: 860px) { .lp-item-form { grid-template-columns: 1fr 1fr; } }
+.lp-i { width: 100%; }
+.lp-item-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.lp-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.lp-edit-tip {
+  font-size: 12px;
+  color: var(--mi-text-2);
+  line-height: 1.5;
+}
+.lp-sys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--mi-card-line);
+}
+.lp-sys-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid var(--mi-card-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mi-text-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.lp-sys-btn:hover {
+  background: var(--mi-chip-bg);
+  color: var(--mi-text);
+}
+.lp-sys-btn--primary { color: var(--mi-accent); border-color: var(--mi-accent-soft); }
+.lp .sc-tip {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--mi-text-2);
+  opacity: 0.8;
+}
+
+/* （2026-12-26 20:40）快捷应用图标：有真实图标（系统图标 / favicon）时去掉色块底 */
+.lp-tile-icon--img {
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.lp-tile-icon--img img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 9px;
+  display: block;
+}
+.lp-row-ico {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+}
+.lp-row-ico--img {
+  background: transparent;
+}
+.lp-row-ico img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+.lp-edit-btn {
+  color: var(--mi-text-2) !important;
+}
+.lp-edit-btn:hover {
+  color: var(--mi-text) !important;
+  background: var(--mi-chip-bg) !important;
+}
+
+/* （2026-12-26 20:40）从开始菜单 / 桌面挑选快捷应用（a-modal Teleport 到 body，用 antd 主题变量） */
+.pk-wrap .ant-modal-content {
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.pk-wrap .ant-modal-header {
+  margin: 0;
+  padding: 16px 20px 10px;
+  border-bottom: 0;
+}
+.pk-wrap .ant-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pk-wrap .ant-modal-close {
+  top: 12px;
+  inset-inline-end: 12px;
+}
+.pk-wrap .ant-modal-body {
+  padding: 0;
+}
+.pk-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 20px 10px;
+  flex-wrap: wrap;
+}
+.pk-search {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.pk-segs {
+  display: inline-flex;
+  border: 1px solid var(--ant-color-border, rgba(128, 128, 128, 0.28));
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.pk-seg {
+  border: 0;
+  background: transparent;
+  color: var(--ant-color-text-secondary, #888);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pk-seg:hover {
+  color: var(--ant-color-text, #222);
+}
+.pk-seg.on {
+  background: var(--ant-color-primary, #e8590c);
+  color: #fff;
+  font-weight: 600;
+}
+.pk-list {
+  max-height: 380px;
+  overflow-y: auto;
+  border-top: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.18));
+  border-bottom: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.18));
+  padding: 6px 10px;
+}
+.pk-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ant-color-text, #222);
+}
+.pk-row:hover {
+  background: var(--ant-color-fill-tertiary, rgba(128, 128, 128, 0.1));
+}
+.pk-row.on {
+  background: color-mix(in srgb, var(--ant-color-primary, #e8590c) 12%, transparent);
+}
+.pk-check {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ant-color-border, rgba(128, 128, 128, 0.45));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #fff;
+}
+.pk-row.on .pk-check {
+  background: var(--ant-color-primary, #e8590c);
+  border-color: var(--ant-color-primary, #e8590c);
+}
+.pk-ico {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ant-color-fill-secondary, rgba(128, 128, 128, 0.14));
+  font-weight: 700;
+  font-size: 13px;
+  overflow: hidden;
+}
+.pk-ico img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+}
+.pk-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pk-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-target {
+  font-size: 11.5px;
+  color: var(--ant-color-text-tertiary, #999);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-src {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary, #999);
+  border: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.2));
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.pk-empty {
+  padding: 30px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ant-color-text-tertiary, #999);
+}
+.pk-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 6px;
+}
+.pk-count {
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #888);
+}
+.pk-spacer {
+  flex: 1 1 auto;
+}
+.pk-tip {
+  padding: 0 20px 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ant-color-text-tertiary, #999);
+}
+
+/* CSES 导入弹窗（2026-12-25 23:45）：弹窗 Teleport 到 body，用中性色 / antd 主题变量，深浅色都能看清 */
+.cses-file-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.55em 0 0.65em;
+}
+.cses-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.35em 0.85em;
+  border-radius: 0.6em;
+  border: 1px dashed rgba(128, 128, 128, 0.55);
+  cursor: pointer;
+  font-size: 0.95em;
+  color: inherit;
+  white-space: nowrap;
+}
+.cses-file-btn:hover {
+  border-color: var(--ant-color-primary, #e8590c);
+  color: var(--ant-color-primary, #e8590c);
+}
+.cses-file-name {
+  font-size: 0.88em;
+  opacity: 0.68;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cses-text textarea {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

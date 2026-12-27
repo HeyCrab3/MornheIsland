@@ -22,7 +22,28 @@ export interface LocalBoardDisplay {
 
 // （2026-12-19 20:55）看板控件：可拖动位置、可增删（含「自定义 HTML」沙盒控件）。
 // 坐标 x/y 是控件中心相对看板宽高的百分比（0–100）。
-export type BoardWidgetType = "clock" | "date" | "lesson" | "weather" | "timetable" | "notice" | "quote" | "version" | "class" | "html";
+export type BoardWidgetType =
+  | "clock"
+  | "date"
+  | "lesson"
+  | "weather"
+  | "timetable"
+  | "notice"
+  | "quote"
+  | "version"
+  | "class"
+  | "html"
+  | "countdown"
+  | "countup"
+  | "stopwatch"
+  | "calc";
+
+/** 倒计时事件：target 为本地时间 "YYYY-MM-DDTHH:MM"（不含时区，按本机时区解释） */
+export interface CountdownItem {
+  id: string;
+  name: string;
+  target: string;
+}
 
 export interface BoardWidget {
   id: string;
@@ -34,9 +55,32 @@ export interface BoardWidget {
   /** 仅 html：宽 / 高（em） */
   w?: number;
   h?: number;
+  /** （2026-12-25 20:55）倒计时 / 正计时 / 秒表 的专属数据 */
+  data?: {
+    title?: string;
+    items?: CountdownItem[];
+    since?: string;
+    startedAt?: number;
+    elapsedMs?: number;
+  };
 }
 
-export const BOARD_WIDGET_TYPES: BoardWidgetType[] = ["clock", "date", "lesson", "weather", "timetable", "notice", "quote", "version", "class", "html"];
+export const BOARD_WIDGET_TYPES: BoardWidgetType[] = [
+  "clock",
+  "date",
+  "lesson",
+  "weather",
+  "timetable",
+  "notice",
+  "quote",
+  "version",
+  "class",
+  "countdown",
+  "countup",
+  "stopwatch",
+  "calc",
+  "html",
+];
 const WIDGET_TYPE_SET = new Set<string>(BOARD_WIDGET_TYPES);
 
 /** 默认控件布局（与设计稿一致：左天气、中时钟/日期/课时、右课表岛、左下公告、底部一言） */
@@ -71,6 +115,8 @@ export interface LocalBoardAppearance {
   bg: "" | "plain" | "bing" | "image";
   bgUrl: string;
   bgCredit: string;
+  /** （2026-12-25 20:58）本机界面缩放百分比；0 = 跟随集控（未绑定时按 100） */
+  scale: number;
 }
 
 export interface LocalBoardConfig {
@@ -86,6 +132,8 @@ export interface LocalBoardConfig {
   notifyKey: string;
   /** 独立模式的公告文本（Markdown，可空） */
   notice: string;
+  /** （2026-12-25 21:00）是否用本机公告覆盖集控公告：false = 绑定时跟随集控（未锁定时），true = 用本机 notice */
+  noticeCustom: boolean;
   /** 控件布局（位置 / 增删 / 自定义 HTML） */
   widgets: BoardWidget[];
 }
@@ -104,12 +152,13 @@ export const DEFAULT_LOCAL_BOARD: LocalBoardConfig = {
     version: true,
     notice: true,
   },
-  appearance: { theme: "", bg: "", bgUrl: "", bgCredit: "" },
+  appearance: { theme: "", bg: "", bgUrl: "", bgCredit: "", scale: 0 },
   weather: { location: "", locationName: "" },
   timetable: {},
   notifyKey: "",
   // （2026-12-19 20:22）独立模式的示例公告（用户可在「定制看板 → 内容」里改）
   notice: "## 公告\n\n在**定制看板**里写点什么吧～\n\n- 支持 Markdown\n- 内容只保存在本机",
+  noticeCustom: false,
   widgets: defaultWidgets(),
 };
 
@@ -166,6 +215,8 @@ export function normalizeLocalBoard(raw: unknown): LocalBoardConfig {
     bg: a.bg === "plain" || a.bg === "bing" || a.bg === "image" ? a.bg : "",
     bgUrl: typeof a.bgUrl === "string" ? a.bgUrl.slice(0, 2048) : "",
     bgCredit: typeof a.bgCredit === "string" ? a.bgCredit.slice(0, 200) : "",
+    // （2026-12-25 21:00）本机缩放：0 = 跟随集控；否则 60–200
+    scale: Number.isFinite(Number(a.scale)) && Number(a.scale) > 0 ? Math.min(200, Math.max(60, Math.round(Number(a.scale)))) : 0,
   };
   const timetable: Record<string, LocalTimetableItem[]> = {};
   if (r.timetable && typeof r.timetable === "object") {
@@ -211,6 +262,34 @@ export function normalizeLocalBoard(raw: unknown): LocalBoardConfig {
         w.w = Math.min(90, Math.max(4, Number.isFinite(ww) ? ww : 28));
         w.h = Math.min(60, Math.max(3, Number.isFinite(hh) ? hh : 14));
       }
+      // （2026-12-25 21:02）倒计时 / 正计时 / 秒表：保留各自的数据并做基本清洗
+      if (type === "countdown") {
+        const dd = (raw as any).data && typeof (raw as any).data === "object" ? (raw as any).data : {};
+        const list = Array.isArray(dd.items) ? dd.items.slice(0, 12) : [];
+        const items: CountdownItem[] = [];
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i] || {};
+          const target = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(it.target ?? "")) ? String(it.target) : "";
+          if (!target && !String(it.name ?? "").trim()) continue;
+          items.push({
+            id: String(it.id ?? "").slice(0, 40) || `cd-${i}`,
+            name: String(it.name ?? "").slice(0, 30),
+            target,
+          });
+        }
+        w.data = { title: String(dd.title ?? "").slice(0, 30), items };
+      } else if (type === "countup") {
+        const dd = (raw as any).data && typeof (raw as any).data === "object" ? (raw as any).data : {};
+        const since = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(dd.since ?? "")) ? String(dd.since) : "";
+        w.data = { title: String(dd.title ?? "").slice(0, 30), since };
+      } else if (type === "stopwatch") {
+        const dd = (raw as any).data && typeof (raw as any).data === "object" ? (raw as any).data : {};
+        w.data = {
+          title: String(dd.title ?? "").slice(0, 30),
+          startedAt: Math.max(0, Number(dd.startedAt) || 0),
+          elapsedMs: Math.max(0, Number(dd.elapsedMs) || 0),
+        };
+      }
       out.push(w);
     }
     widgets = out;
@@ -227,6 +306,8 @@ export function normalizeLocalBoard(raw: unknown): LocalBoardConfig {
     timetable,
     notifyKey: typeof r.notifyKey === "string" ? r.notifyKey : "",
     notice: typeof r.notice === "string" ? r.notice.slice(0, 2000) : "",
+    // （2026-12-25 21:03）旧配置没有该字段 → false（跟随集控）；只有用户主动改过本机公告才为 true
+    noticeCustom: r.noticeCustom === true,
     widgets,
   };
 }
@@ -306,4 +387,43 @@ export function weekdayName(dow: number, lang: "zh-CN" | "zh-TW" | "en"): string
   const en = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const i = ((dow % 7) + 7) % 7;
   return lang === "en" ? en[i] : lang === "zh-TW" ? tw[i] : zh[i];
+}
+
+// ───────────── 倒计时 / 正计时 / 秒表（2026-12-25 21:05） ─────────────
+
+/** 解析本地时间 "YYYY-MM-DDTHH:MM" → epoch ms；非法返回 NaN */
+export function parseLocalDateTime(s: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(s || ""));
+  if (!m) return NaN;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0).getTime();
+}
+
+export interface DurationParts {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalMs: number;
+}
+
+/** 把一段时长（毫秒）拆成 天 / 时 / 分 / 秒；负数按 0 处理 */
+export function splitDuration(ms: number): DurationParts {
+  const total = Math.max(0, Math.floor(Number.isFinite(ms) ? ms : 0));
+  const seconds = Math.floor(total / 1000) % 60;
+  const minutes = Math.floor(total / 60000) % 60;
+  const hours = Math.floor(total / 3600000) % 24;
+  const days = Math.floor(total / 86400000);
+  return { days, hours, minutes, seconds, totalMs: total };
+}
+
+/** 秒表当前已走毫秒：elapsedMs + (startedAt ? now - startedAt : 0) */
+export function stopwatchElapsed(data: { startedAt?: number; elapsedMs?: number } | undefined, nowMs: number): number {
+  const base = Math.max(0, Number(data?.elapsedMs) || 0);
+  const st = Math.max(0, Number(data?.startedAt) || 0);
+  return base + (st > 0 ? Math.max(0, nowMs - st) : 0);
+}
+
+/** 补零 */
+export function two(n: number, width = 2): string {
+  return String(Math.max(0, Math.floor(n))).padStart(width, "0");
 }

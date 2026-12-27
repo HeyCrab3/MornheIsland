@@ -1,6 +1,6 @@
 [package]
 name = "mornheisland-board"
-version = "0.0.1"
+version = "0.0.2"
 description = "莫宁岛看板桌面端（Tauri v2）"
 authors = ["MornheIsland"]
 edition = "2021"
@@ -26,6 +26,10 @@ hex = "0.4"
 keyring = { version = "3", features = ["windows-native"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
+# （2026-12-26 20:18）快捷应用图标：Shell 图标提取（SHGetFileInfoW）+ PNG/base64 编码；均为 Cargo.lock 已有版本，离线可编
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+png = "0.18"
+base64 = "0.22"
 
 # （2026-12-19 06:15）Tauri 的 dev / 生产判定：启用 custom-protocol 时把 ../dist 嵌入并离线加载；
 # 不启用时（cargo build / tauri dev）走 devUrl http://localhost:1420。`tauri build` 会自动带上它。

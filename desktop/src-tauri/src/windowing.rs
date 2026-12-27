@@ -87,6 +87,12 @@ pub fn spawn_open_settings(app: AppHandle) {
     });
 }
 
+/// （2026-12-25 22:55）WebView2 默认会拦截没有用户手势的自动播放，看板通知提示音需要在无人操作时也能响。
+/// 注意：Tauri 要求同一数据目录下所有 webview 使用相同的 browser args，所以设置窗口也要传同一组
+/// （与 tauri.conf.json 里主窗口的 additionalBrowserArgs 保持一致；并带上 wry 默认的三个 disable-features）。
+pub const BOARD_BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
 fn open_settings_inner(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
@@ -98,6 +104,9 @@ fn open_settings_inner(app: AppHandle) -> Result<(), String> {
         .title("莫宁岛看板 · 设置")
         .inner_size(860.0, 700.0)
         .min_inner_size(680.0, 500.0)
+        .additional_browser_args(BOARD_BROWSER_ARGS)
+        // （2026-12-25 22:20）设置窗口同样用前端自绘标题栏（SettingsApp 的 .st-titlebar）
+        .decorations(false)
         .center()
         .build()
         .map_err(|e| e.to_string())?;
@@ -124,4 +133,48 @@ pub fn close_main(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn quit_app(app: AppHandle) {
     app.exit(0);
+}
+
+// （2026-12-25 22:20）自定义标题栏：主窗口 / 设置窗口都去掉系统装饰，由前端自绘标题栏调用这些命令。
+// 说明：`window` 由 Tauri 注入为「发起调用的那个 WebviewWindow」，所以同一组命令对两个窗口都适用。
+#[tauri::command]
+pub fn window_minimize(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+/// 最大化 / 还原切换，返回切换后的状态（前端用来更新按钮图标）。
+#[tauri::command]
+pub fn window_toggle_maximize(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let max = window.is_maximized().map_err(|e| e.to_string())?;
+    if max {
+        window.unmaximize().map_err(|e| e.to_string())?;
+    } else {
+        window.maximize().map_err(|e| e.to_string())?;
+    }
+    Ok(!max)
+}
+
+#[tauri::command]
+pub fn window_is_maximized(window: tauri::WebviewWindow) -> Result<bool, String> {
+    window.is_maximized().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+/// 主窗口的「关闭」按钮：最小化到托盘而不是退出（退出走托盘菜单或 `quit_app`）。
+#[tauri::command]
+pub fn window_hide_main(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// 在标题栏按下鼠标时交给系统拖动窗口（比纯前端模拟拖动更跟手，也支持多显示器）。
+#[tauri::command]
+pub fn window_start_drag(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
 }

@@ -23,6 +23,17 @@ export interface LocalSettings {
   localBoard?: any;
   /** 生成扫码通知链接用的控制台地址（留空 = 跟随 API 地址的 origin） */
   consoleBaseUrl?: string;
+  // （2026-12-25 20:30）应用层设置：通知提示音 / 屏保守护 / 自动更新
+  /** 通知提示音开关（默认开） */
+  notifySound?: boolean;
+  /** 通知提示音音量 0–100（默认 80） */
+  notifyVolume?: number;
+  /** 屏保守护：拦截希沃管家屏保与系统屏保（默认开） */
+  screensaverGuard?: boolean;
+  /** 启动时自动检查更新（默认开） */
+  autoUpdate?: boolean;
+  /** 快捷键集（Launchpad 捷径），结构见 lib/shortcuts.ts */
+  shortcuts?: any;
 }
 
 export interface BootstrapInfo {

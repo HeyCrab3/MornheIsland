@@ -7,12 +7,17 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { Modal } from "ant-design-vue";
 import {
   ApiOutlined,
+  BorderOutlined,
   CheckOutlined,
+  CloseOutlined,
+  CloudDownloadOutlined,
   CloudServerOutlined,
   DesktopOutlined,
   InfoCircleOutlined,
+  MinusOutlined,
   ReloadOutlined,
   SettingOutlined,
+  SwitcherOutlined,
 } from "@ant-design/icons-vue";
 import logoUrl from "../assets/logo.png";
 import { parseEnvelope } from "@mornheisland/board-core";
@@ -45,11 +50,21 @@ const t = computed(() => createT(lang.value));
 const boot = ref<BootstrapInfo | null>(null);
 const section = ref<Section>("general");
 
-const form = reactive<{ language: Lang; hideStatusDot: boolean; apiBase: string; monitorIndex: number | null }>({
+const form = reactive<{
+  language: Lang;
+  hideStatusDot: boolean;
+  apiBase: string;
+  monitorIndex: number | null;
+  // （2026-12-25 20:32）应用层：通知提示音
+  notifySound: boolean;
+  notifyVolume: number;
+}>({
   language: lang.value,
   hideStatusDot: false,
   apiBase: "",
   monitorIndex: null,
+  notifySound: true,
+  notifyVolume: 80,
 });
 const savedFlash = ref(false);
 const saveError = ref("");
@@ -131,6 +146,9 @@ function collectSettings(): LocalSettings {
     language: form.language,
     hideStatusDot: form.hideStatusDot,
     apiBaseUrl: form.apiBase.trim(),
+    // （2026-12-25 20:32）通知提示音开关与音量
+    notifySound: form.notifySound,
+    notifyVolume: Math.min(100, Math.max(0, Number(form.notifyVolume) || 0)),
   };
   if (form.monitorIndex != null) s.monitorIndex = form.monitorIndex;
   return s;
@@ -224,6 +242,9 @@ async function refreshInfo() {
       form.hideStatusDot = !!ls.hideStatusDot;
       form.apiBase = String(ls.apiBaseUrl || "");
       consoleDraft.value = String(ls.consoleBaseUrl || "");
+      // （2026-12-25 20:32）通知提示音：默认开、默认音量 80
+      form.notifySound = ls.notifySound !== false;
+      form.notifyVolume = Number.isFinite(Number(ls.notifyVolume)) ? Math.min(100, Math.max(0, Number(ls.notifyVolume))) : 80;
     }
     hasToken.value = !!info.hasToken;
     const st: any = info.state && typeof info.state === "object" ? info.state : {};
@@ -263,9 +284,84 @@ async function openBoard() {
   }
 }
 
+// （2026-12-25 22:30）自定义标题栏：拖动 / 最小化 / 最大化 / 关闭
+const tbMaximized = ref(false);
+function tbDragStart(e: MouseEvent) {
+  if (e.button !== 0) return;
+  void cmd("window_start_drag").catch(() => {});
+}
+async function tbMinimize() {
+  try {
+    await cmd("window_minimize");
+  } catch {
+    /* 窗口操作失败不影响设置页 */
+  }
+}
+async function tbToggleMax() {
+  try {
+    tbMaximized.value = await cmd<boolean>("window_toggle_maximize");
+  } catch {
+    /* ignore */
+  }
+}
+async function tbClose() {
+  try {
+    await cmd("window_close");
+  } catch {
+    /* ignore */
+  }
+}
+
 async function reloadBoard() {
   try {
     await cmd("reload_main");
+  } catch (e) {
+    showToast(toBridgeError(e).message);
+  }
+}
+
+// ───────────── 检查更新（2026-12-25 22:28）：手动查询 GitHub 上最新的看板 Release ─────────────
+const updBusy = ref(false);
+const updState = ref<"idle" | "checking" | "latest" | "new" | "error">("idle");
+const updInfo = ref<any>(null);
+const updMsg = ref("");
+const buildCommit = typeof __APP_COMMIT__ === "string" ? __APP_COMMIT__ : "dev";
+const buildDate = typeof __APP_COMMIT_DATE__ === "string" ? __APP_COMMIT_DATE__ : "";
+
+function cmpVer(a: string, b: string): number {
+  const pa = String(a || "").replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || "").replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+async function checkUpdate(): Promise<void> {
+  if (updBusy.value) return;
+  updBusy.value = true;
+  updState.value = "checking";
+  updMsg.value = "";
+  try {
+    const r = await cmd<any>("check_update");
+    updInfo.value = r;
+    const cur = String(boot.value?.appVersion || "0.0.0");
+    const latest = String(r?.version || "");
+    updState.value = latest && cmpVer(latest, cur) > 0 ? "new" : "latest";
+  } catch (e) {
+    updState.value = "error";
+    updMsg.value = toBridgeError(e).message;
+  } finally {
+    updBusy.value = false;
+  }
+}
+
+async function openRelease(): Promise<void> {
+  const url = String(updInfo.value?.htmlUrl || "");
+  if (!url) return;
+  try {
+    await cmd("open_url", { url });
   } catch (e) {
     showToast(toBridgeError(e).message);
   }
@@ -526,14 +622,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="st">
-    <aside class="st-side">
-      <div class="st-brand">
-        <img :src="logoUrl" class="st-logo" alt="" draggable="false" />
-        <div class="st-brand-txt">
-          <div class="st-brand-name">{{ t("desktop.settings.appName") }}</div>
-          <div class="st-brand-sub">MORNHEISLAND BOARD</div>
-        </div>
+    <!-- （2026-12-25 22:30）自定义标题栏（系统标题栏已禁用）：左侧品牌 + 右侧窗口按钮 -->
+    <header class="st-tb" @mousedown="tbDragStart" @dblclick="tbToggleMax">
+      <div class="st-tb-brand">
+        <img :src="logoUrl" class="st-tb-logo" alt="" draggable="false" />
+        <span class="st-tb-name">莫宁岛看板</span>
+        <span class="st-tb-sep">/</span>
+        <span class="st-tb-sub">{{ t("desktop.settings.winSub") }}</span>
       </div>
+      <div class="st-tb-ctl" @mousedown.stop @dblclick.stop>
+        <button class="st-tb-btn" type="button" :title="t('desktop.settings.winMin')" :aria-label="t('desktop.settings.winMin')" @click="tbMinimize"><MinusOutlined /></button>
+        <button class="st-tb-btn" type="button" :title="t('desktop.settings.winMax')" :aria-label="t('desktop.settings.winMax')" @click="tbToggleMax"><SwitcherOutlined v-if="tbMaximized" /><BorderOutlined v-else /></button>
+        <button class="st-tb-btn st-tb-btn--close" type="button" :title="t('desktop.settings.winClose')" :aria-label="t('desktop.settings.winClose')" @click="tbClose"><CloseOutlined /></button>
+      </div>
+    </header>
+    <aside class="st-side">
       <nav class="st-nav">
         <button
           v-for="n in navItems"
@@ -589,6 +692,21 @@ onBeforeUnmount(() => {
                 <div class="st-h">{{ t("desktop.settings.hideStatusDotHint") }}</div>
               </div>
               <a-switch v-model:checked="form.hideStatusDot" @change="applyLocal" />
+            </div>
+            <!-- （2026-12-25 20:33）通知提示音：紧急 / 普通两段音效 -->
+            <div class="st-sep" />
+            <div class="st-row">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.notifySound") }}</div>
+                <div class="st-h">{{ t("desktop.settings.notifySoundHint") }}</div>
+              </div>
+              <a-switch v-model:checked="form.notifySound" @change="applyLocal" />
+            </div>
+            <div v-if="form.notifySound" class="st-row st-row--vol">
+              <div class="st-row-txt">
+                <div class="st-l">{{ t("desktop.settings.notifyVolume") }} · {{ form.notifyVolume }}%</div>
+              </div>
+              <a-slider v-model:value="form.notifyVolume" class="st-vol" :min="0" :max="100" :step="5" @after-change="applyLocal" />
             </div>
           </div>
           <div class="st-tip">{{ t("desktop.settings.editHint") }}</div>
@@ -755,7 +873,6 @@ onBeforeUnmount(() => {
               <img :src="logoUrl" class="st-about-logo" alt="" draggable="false" />
               <div>
                 <div class="st-about-name">{{ t("desktop.settings.appName") }}</div>
-                <div class="st-about-sub">{{ t("desktop.settings.aboutText") }}</div>
               </div>
               <div class="st-about-ver">v{{ boot?.appVersion || "—" }}</div>
             </div>
@@ -791,12 +908,38 @@ onBeforeUnmount(() => {
               <div class="st-k">{{ t("desktop.settings.dataDir") }}</div>
               <div class="st-v st-mono">{{ boot?.dataDir || "—" }}</div>
             </div>
+            <!-- （2026-12-25 22:35）关于页补全：构建信息 / 运行环境 / 许可 -->
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.buildInfo") }}</div>
+              <div class="st-v st-mono">{{ buildCommit }}<template v-if="buildDate"> · {{ buildDate }}</template></div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.runtimeEnv") }}</div>
+              <div class="st-v st-v--text">{{ t("desktop.settings.runtimeEnvVal") }}</div>
+            </div>
+            <div class="st-kv">
+              <div class="st-k">{{ t("desktop.settings.license") }}</div>
+              <div class="st-v st-v--text">{{ t("desktop.settings.licenseVal") }}</div>
+            </div>
             <div class="st-actions">
               <a-button @click="openBoard">{{ t("desktop.settings.openBoard") }}</a-button>
               <a-button @click="reloadBoard"><ReloadOutlined /> {{ t("desktop.settings.reloadBoard") }}</a-button>
               <a-button @click="loadLogs" :loading="logsLoading"><ReloadOutlined /> {{ t("desktop.settings.refresh") }}</a-button>
+              <a-button @click="checkUpdate" :loading="updBusy"><CloudDownloadOutlined /> {{ t("desktop.settings.checkUpdate") }}</a-button>
+            </div>
+            <div v-if="updState !== 'idle'" class="st-upd" :class="`st-upd--${updState}`">
+              <template v-if="updState === 'checking'">{{ t("desktop.settings.checkingUpdate") }}…</template>
+              <template v-else-if="updState === 'latest'">✓ {{ t("desktop.settings.upToDate", { v: boot?.appVersion || "" }) }}</template>
+              <template v-else-if="updState === 'new'">
+                <div class="st-upd-title">{{ t("desktop.settings.updateAvailable", { v: "v" + (updInfo?.version || "") }) }}</div>
+                <div v-if="updInfo?.publishedAt" class="st-upd-sub">{{ String(updInfo.publishedAt).slice(0, 10) }}</div>
+                <div class="st-upd-notes">{{ updInfo?.notes || "" }}</div>
+                <a-button size="small" type="primary" @click="openRelease">{{ t("desktop.settings.openReleasePage") }}</a-button>
+              </template>
+              <template v-else>{{ t("desktop.settings.updateFailed", { msg: updMsg }) }}</template>
             </div>
           </div>
+          <div class="st-tip">{{ t("desktop.settings.disclaimer") }}</div>
           <div class="st-card">
             <div class="st-card-title">{{ t("desktop.settings.logs") }}</div>
             <div v-if="logsLoading" class="st-h">…</div>
@@ -835,17 +978,91 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .st {
-  display: flex;
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  grid-template-rows: 32px 1fr;
   height: 100vh;
   overflow: hidden;
   background: var(--st-bg);
 }
+/* （2026-12-25 22:30）自定义标题栏 */
+.st-tb {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 12px;
+  color: var(--st-text-2);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.st-tb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  min-width: 0;
+}
+.st-tb-logo {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: block;
+}
+.st-tb-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.st-tb-sep {
+  font-size: 11px;
+  color: var(--st-text-3);
+}
+.st-tb-sub {
+  font-size: 12px;
+  color: var(--st-text-2);
+  white-space: nowrap;
+}
+.st-tb-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.st-tb-btn {
+  width: 36px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--st-text-2);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.st-tb-btn:hover {
+  background: rgba(120, 110, 95, 0.14);
+  color: var(--st-text);
+}
+.st-tb-btn--close:hover {
+  background: #e5484d;
+  color: #fff;
+}
+.st-tb-btn:focus-visible {
+  outline: 2px solid #f07b2c;
+  outline-offset: 1px;
+}
 .st-side {
+  grid-row: 2;
   width: 190px;
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 18px 12px 12px;
+  padding: 12px 12px 12px;
   background: var(--st-side);
   border-right: 1px solid var(--st-line);
 }
@@ -919,6 +1136,7 @@ body {
   line-height: 1.5;
 }
 .st-main {
+  grid-row: 2;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1010,6 +1228,49 @@ body {
   color: var(--st-text-2);
   line-height: 1.6;
   padding: 2px 4px 0;
+}
+/* （2026-12-25 22:36）关于页：检查更新结果 */
+.st-upd {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--st-line);
+  background: #fbf8f0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--st-text);
+}
+.st-upd--latest {
+  color: #2f6b46;
+  background: #f0f7f1;
+  border-color: rgba(47, 107, 70, 0.25);
+}
+.st-upd--error {
+  color: #a33a2a;
+  background: #fdf1ee;
+  border-color: rgba(163, 58, 42, 0.25);
+}
+.st-upd-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.st-upd-sub {
+  color: var(--st-text-2);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.st-upd-notes {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow-y: auto;
+  color: var(--st-text-2);
+  background: #fffdf8;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
 }
 .st-actions {
   display: flex;
@@ -1141,6 +1402,11 @@ body {
   gap: 6px;
   flex-wrap: wrap;
 }
+/* （2026-12-25 22:48）长句按空格换行，避免把英文单词/域名从中间掰开 */
+.st-v--text {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
 .st-mono {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 11.5px;
@@ -1166,5 +1432,21 @@ body {
 .stf-enter-from,
 .stf-leave-to {
   opacity: 0;
+}
+/* （2026-12-25 22:00）音量滑杆：flex 行里必须给 a-slider 明确宽度，否则轨道被压成 0、只剩一个手柄圆点 */
+.st-row--vol {
+  gap: 14px;
+  padding: 4px 0 16px;
+}
+.st-row--vol .st-row-txt {
+  flex: 0 1 auto;
+  min-width: 150px;
+}
+.st-vol.ant-slider {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 180px;
+  max-width: 320px;
+  margin: 6px 6px 0 0;
 }
 </style>

@@ -2069,10 +2069,12 @@ dependencies = [
 
 [[package]]
 name = "mornheisland-board"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
+ "base64 0.22.1",
  "hex",
  "keyring",
+ "png",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -2082,6 +2084,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-single-instance",
  "tokio",
+ "windows",
 ]
 
 [[package]]

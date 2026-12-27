@@ -3,6 +3,7 @@ mod api;
 mod cache;
 mod credentials;
 mod paths;
+mod shortcuts;
 mod windowing;
 
 use api::{ApiErr, CachedAsset};
@@ -141,6 +142,12 @@ async fn bing_daily() -> Result<Value, ApiErr> {
 #[tauri::command]
 async fn fetch_quote() -> Result<Value, ApiErr> {
     api::fetch_quote().await
+}
+
+/// （2026-12-25 22:26）设置窗口「检查更新」用：查 GitHub 最近一个看板 Release。
+#[tauri::command]
+async fn check_update() -> Result<Value, ApiErr> {
+    api::check_update().await
 }
 
 #[tauri::command]
@@ -309,6 +316,112 @@ fn reload_main(app: AppHandle) {
     let _ = app.emit_to("main", "mi-board:reload", ());
 }
 
+// （2026-12-25 22:10）「提交反馈」：用系统默认浏览器打开项目 GitHub 的 Issue 新建页（仅允许项目自己的链接）。
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let ok = url.starts_with("https://github.com/HeyCrab3/MornheIsland/issues/")
+        || url == "https://github.com/HeyCrab3/MornheIsland"
+        || url == "https://github.com/HeyCrab3/MornheIsland/releases"
+        || url.starts_with("https://github.com/HeyCrab3/MornheIsland/releases/");
+    if !ok || url.chars().any(|c| c.is_whitespace()) {
+        return Err("不允许的链接".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("打开浏览器失败：{e}"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = url;
+        Err("仅支持 Windows".into())
+    }
+}
+
+// （2026-12-25 22:50）捷径：启动应用 / 打开文件、文件夹或链接（类希沃桌面的快捷启动）。
+// kind = app | file | folder | url；exe 直接起进程并带参数，其余交给 `cmd /C start`（等价 ShellExecute）。
+#[tauri::command]
+fn launch_shortcut(kind: String, target: String, args: Option<Vec<String>>) -> Result<(), String> {
+    let t = target.trim().to_string();
+    if t.is_empty() {
+        return Err("目标为空".into());
+    }
+    let args: Vec<String> = args.unwrap_or_default().into_iter().filter(|a| !a.is_empty()).collect();
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        if kind == "url" {
+            if !(t.starts_with("http://") || t.starts_with("https://")) {
+                return Err("链接必须以 http:// 或 https:// 开头".into());
+            }
+            return std::process::Command::new("rundll32")
+                .args(["url.dll,FileProtocolHandler", &t])
+                .creation_flags(0x08000000)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("打开链接失败：{e}"));
+        }
+        let mut path = std::path::PathBuf::from(&t);
+        if !path.exists() {
+            // （2026-12-26 21:50）Windows 11 的「画图」等应用是应用执行别名（%LOCALAPPDATA%\Microsoft\WindowsApps\mspaint.exe），
+            // 旧默认路径 C:\Windows\System32\mspaint.exe 并不存在。原样找不到时，按文件名去 WindowsApps 和 PATH 里兜底找一遍。
+            let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            if !fname.is_empty() {
+                if let Ok(local) = std::env::var("LOCALAPPDATA") {
+                    let alias = std::path::Path::new(&local).join("Microsoft").join("WindowsApps").join(&fname);
+                    if alias.exists() {
+                        path = alias;
+                    }
+                }
+                if !path.exists() {
+                    if let Ok(p) = std::env::var("PATH") {
+                        for dir in std::env::split_paths(&p) {
+                            let cand = dir.join(&fname);
+                            if cand.is_file() {
+                                path = cand;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !path.exists() {
+            return Err(format!("找不到：{t}"));
+        }
+        let path = path.as_path();
+        if kind == "app" {
+            let ext = path.extension().and_then(|s| s.to_str()).map(|s| s.to_lowercase()).unwrap_or_default();
+            if ext == "exe" {
+                return std::process::Command::new(path)
+                    .args(&args)
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .map(|_| ())
+                    .map_err(|e| format!("启动失败：{e}"));
+            }
+        }
+        let mut c = std::process::Command::new("cmd");
+        c.arg("/C").arg("start").arg("").arg(&t);
+        for a in &args {
+            c.arg(a);
+        }
+        return c
+            .creation_flags(0x08000000)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("启动失败：{e}"));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (kind, t, args);
+        Err("仅支持 Windows".into())
+    }
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "打开看板", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
@@ -383,9 +496,20 @@ pub fn run() {
             windowing::close_settings,
             windowing::close_main,
             windowing::quit_app,
+            windowing::window_minimize,
+            windowing::window_toggle_maximize,
+            windowing::window_is_maximized,
+            windowing::window_close,
+            windowing::window_hide_main,
+            windowing::window_start_drag,
             show_main,
             reload_main,
-        ])
+            open_url,
+launch_shortcut,
+shortcuts::list_shortcut_apps,
+shortcuts::shortcut_icon,
+check_update,
+])
         .setup(|app| {
             let handle = app.handle().clone();
             let p = AppPaths::from_app(&handle);

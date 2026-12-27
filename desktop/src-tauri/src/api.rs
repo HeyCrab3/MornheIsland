@@ -266,6 +266,117 @@ pub async fn board_notify_pin(p: &AppPaths, body: Value) -> Result<Value, ApiErr
     parse(resp).await
 }
 
+/// （2026-12-25 22:25，22:45 加 atom 回退）检查更新：读 GitHub 上以 `board-v` 打头的看板 Release（手动触发，不自动下载）。
+/// 优先 GitHub API（带 notes / 资产链接）；匿名 API 限流 60 次/小时/IP——校园共享出口很容易 403，
+/// 失败时回退到 releases.atom（无 API 配额，只取 tag / 标题 / 时间 / 发布页链接）。
+pub async fn check_update() -> Result<Value, ApiErr> {
+    let c = client_for(12)?;
+    let api_res = match c
+        .get("https://api.github.com/repos/HeyCrab3/MornheIsland/releases?per_page=20")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str::<Value>(&text).ok()
+        }
+        _ => None,
+    };
+    if let Some(arr) = api_res {
+        let list = arr.as_array().cloned().unwrap_or_default();
+        let found = list
+            .iter()
+            .find(|r| {
+                r.get("tag_name")
+                    .and_then(|x| x.as_str())
+                    .map(|t| t.starts_with("board-v"))
+                    .unwrap_or(false)
+            })
+            .cloned();
+        if let Some(r) = found {
+            let tag = r.get("tag_name").and_then(|x| x.as_str()).unwrap_or("");
+            let version = tag.trim_start_matches("board-v").to_string();
+            let mut assets: Vec<Value> = Vec::new();
+            if let Some(av) = r.get("assets").and_then(|x| x.as_array()) {
+                for a in av {
+                    assets.push(serde_json::json!({
+                        "name": a.get("name").and_then(|x| x.as_str()).unwrap_or(""),
+                        "url": a.get("browser_download_url").and_then(|x| x.as_str()).unwrap_or(""),
+                        "size": a.get("size").and_then(|x| x.as_u64()).unwrap_or(0),
+                    }));
+                }
+            }
+            return Ok(serde_json::json!({
+                "tag": tag,
+                "version": version,
+                "name": r.get("name").and_then(|x| x.as_str()).unwrap_or(tag),
+                "publishedAt": r.get("published_at").and_then(|x| x.as_str()).unwrap_or(""),
+                "htmlUrl": r.get("html_url").and_then(|x| x.as_str()).unwrap_or(""),
+                "notes": r.get("body").and_then(|x| x.as_str()).unwrap_or(""),
+                "assets": assets,
+            }));
+        }
+    }
+    // —— 回退：releases.atom ——
+    let atom = c
+        .get("https://github.com/HeyCrab3/MornheIsland/releases.atom")
+        .header("Accept", "application/atom+xml")
+        .send()
+        .await
+        .map_err(ApiErr::net)?;
+    if !atom.status().is_success() {
+        return Err(ApiErr::bad(
+            502,
+            "update_check_failed",
+            &format!("GitHub 返回 HTTP {}", atom.status().as_u16()),
+        ));
+    }
+    let xml = atom.text().await.map_err(ApiErr::net)?;
+    for ent in xml.split("<entry>").skip(1) {
+        let Some(pos) = ent.find("/releases/tag/board-v") else {
+            continue;
+        };
+        let rest = &ent[pos + "/releases/tag/".len()..];
+        let tag = rest
+            .split(|ch: char| ch == '"' || ch == '<' || ch == ' ')
+            .next()
+            .unwrap_or("");
+        if tag.is_empty() {
+            continue;
+        }
+        let title = xml_unescape(xml_field(ent, "<title>", "</title>"));
+        let updated = xml_field(ent, "<updated>", "</updated>");
+        let html = format!("https://github.com/HeyCrab3/MornheIsland/releases/tag/{}", tag);
+        return Ok(serde_json::json!({
+            "tag": tag,
+            "version": tag.trim_start_matches("board-v"),
+            "name": if title.is_empty() { tag.to_string() } else { title },
+            "publishedAt": updated,
+            "htmlUrl": html,
+            "notes": "",
+            "assets": [],
+        }));
+    }
+    Err(ApiErr::bad(404, "update_not_found", "暂未找到看板发布版本"))
+}
+
+fn xml_field(ent: &str, open: &str, close: &str) -> String {
+    ent.split(open)
+        .nth(1)
+        .and_then(|s| s.split(close).next())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn xml_unescape(s: String) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
 fn urlencoding(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
