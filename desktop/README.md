@@ -4,7 +4,7 @@
 
 > 设计文档见 [`docs/board-desktop/P0-architecture.md`](../docs/board-desktop/P0-architecture.md)（v2.0）§11 P1 范围。
 >
-> **发布**：桌面端 `0.0.1` 测试版（配套控制台 0.7.0）→ [GitHub Release · board-v0.0.1](https://github.com/HeyCrab3/MornheIsland/releases/tag/board-v0.0.1)。安装包未签名，SHA-256 见 Release 说明。
+> **发布**：桌面端 `0.0.2` 测试版（配套控制台 0.8.0）→ [GitHub Release · board-v0.0.2](https://github.com/HeyCrab3/MornheIsland/releases/tag/board-v0.0.2)。安装包未签名，SHA-256 见 Release 说明。
 
 ## 目录
 
