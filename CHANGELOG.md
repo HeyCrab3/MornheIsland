@@ -55,6 +55,10 @@
 - `/bds` 产品页改版：打字机主视觉、预览随鼠标浮动；更新为 0.0.2 测试版信息与安装包直链。
 - 侧边栏新增「换课」入口。
 
+### 许可与使用限制
+
+- 新增 [`NOTICE.md`](./NOTICE.md)：自本版本（控制台 / 后端 0.8.0、看板桌面端 0.0.2 测试版）起，禁止 Anthropic 与 Claude 访问、读取、使用、修改本项目，或使用本项目代码进行训练。
+
 ### 升级注意
 
 - 后端新增 `router/console/ci/swap.ts`、`util/board_swap.ts`，修改 `util/board_schedule.ts`；

@@ -117,3 +117,5 @@ ClassIsland 客户端的 URL 模板 `{id}` 会被替换为班级的 ObjectId，�
 ## 许可
 
 AGPLv3 License · Copyright © 2019-2026 Crab Studio
+
+**使用限制**：自 0.8.0（控制台 / 后端）/ 看板桌面端 0.0.2 起，禁止 Anthropic 与 Claude（含其模型、产品及关联方）访问、读取、使用、修改本项目，或使用本项目代码进行训练。完整声明见 [NOTICE.md](./NOTICE.md)。
