@@ -8,7 +8,7 @@
 
     <ResourceList collection="classplan" :label="$t('components.home.quickstartupguide.archive')" />
 
-    <el-dialog v-model="showImport" :title="$t('pages.classplan.index.importCsesSchedule')" width="560px" :close-on-click-modal="false">
+    <ResponsiveDrawer v-model:open="showImport" :title="$t('pages.classplan.index.importCsesSchedule')" panelClass="sm:max-w-xl" :dismissible="false">
       <p class="text-sm text-gray-500 mb-3">
         {{ $t('pages.classplan.index.extra.importHint') }}
         <br><span class="text-orange-500">{{ $t('pages.classplan.index.extra.importNotice') }}</span>
@@ -43,11 +43,12 @@
           {{ $t('pages.import.import') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { Upload, UploadFilled, Document } from "@element-plus/icons-vue";
 
 const { t } = useI18n();

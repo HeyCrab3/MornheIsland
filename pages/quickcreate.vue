@@ -694,7 +694,8 @@ function goBind() {
   font-size: 12px;
   font-weight: 600;
   color: #fff;
-  background: #9ca3af;
+  /* （2026-12-26 01:25）白字 on #9ca3af 只有 2.54:1；压深到 #4b5563 → 7:1 */
+  background: #4b5563;
 }
 .chat-row.user .chat-avatar {
   background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);

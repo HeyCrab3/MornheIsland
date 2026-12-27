@@ -25,6 +25,10 @@
         <el-button size="small" @click="copyClassId">
           <el-icon class="mr-1"><CopyDocument /></el-icon>{{ $t('pages.classes.id.extra.copyClassId') }}
         </el-button>
+        <!-- （2026-12-26 17:20）按日期换课入口 -->
+        <el-button size="small" @click="openSwap">
+          <el-icon class="mr-1"><Switch /></el-icon>{{ $t('pages.classes.id.extra.swapDay') }}
+        </el-button>
         <el-button size="small" type="primary" plain @click="openBoard">
           <el-icon class="mr-1"><Picture /></el-icon>{{ $t('dashboard.viewBoard') }}
         </el-button>
@@ -383,7 +387,7 @@
     </el-tabs>
 
     <!-- 单台设备发通知 -->
-    <el-dialog v-model="notifyVisible" :title="$t('pages.classes.id.extra.notifyTitle')" width="440px">
+    <ResponsiveDrawer v-model:open="notifyVisible" :title="$t('pages.classes.id.extra.notifyTitle')">
       <el-form label-position="top">
         <el-form-item :label="$t('pages.classes.id.extra.notifyContent')" required>
           <el-input v-model="notifyForm.message" type="textarea" :rows="3" maxlength="200" show-word-limit />
@@ -403,13 +407,14 @@
           {{ $t('pages.classes.id.extra.notifySend') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <NotifyQrDialog v-model="qrVisible" :class-id="id" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { ArrowLeft, CopyDocument, Download, Picture, QuestionFilled, Cellphone } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
@@ -443,6 +448,11 @@ function openBoard() {
 /** （2026-12-12 21:36）CW2 集控在独立页面，带上当前班级 */
 function openCw2() {
   navigateTo(`/cw2?classId=${encodeURIComponent(id)}`);
+}
+
+/** （2026-12-26 17:20）按日期换课：带上当前班级，默认今天 */
+function openSwap() {
+  navigateTo(`/swap?classId=${encodeURIComponent(id)}`);
 }
 
 // 扫码发通知：具体逻辑在 NotifyQrDialog 里，这里只负责开关

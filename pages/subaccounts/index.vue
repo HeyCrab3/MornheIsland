@@ -171,7 +171,7 @@
     </el-dialog>
 
     <!-- 一次性凭据 -->
-    <el-dialog v-model="showCreated" :title="$t('pages.subaccounts.subaccountCreated')" width="560px">
+    <ResponsiveDrawer v-model:open="showCreated" :title="$t('pages.subaccounts.subaccountCreated')" panelClass="sm:max-w-xl">
       <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">
         {{ $t('pages.subaccounts.extra.createdIntroBeforeCode') }}
         <code class="px-1 rounded bg-gray-100 dark:bg-gray-800">/login</code>
@@ -197,7 +197,7 @@
         <el-button @click="copyCreated">{{ $t('pages.subaccounts.extra.copy') }}</el-button>
         <el-button type="primary" @click="showCreated = false">{{ $t('composables.useciresource.gotIt') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 再验证：支持动态码与通行密钥，且浮在表单弹窗之上 -->
     <ReauthDialog ref="reauthRef" />
@@ -205,6 +205,7 @@
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { Plus } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
@@ -492,7 +493,9 @@ onMounted(async () => {
   color: #6b7280;
   max-width: 720px;
 }
-:deep(.dark) .sa-sub {
+/* （2026-12-26 01:12）原来写成 :deep(.dark) .sa-sub，编译成「.dark 在后代」，永远不命中；
+   改为 .dark .sa-sub（dark 在 html 上，是祖先）。 */
+.dark .sa-sub {
   color: #9ca3af;
 }
 .sa-table {

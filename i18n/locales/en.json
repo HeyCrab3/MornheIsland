@@ -92,7 +92,8 @@
     "cw2": "Class Widgets 2 control",
     "cw2policyEdit": "Edit CW2 policy",
     "boards": "Boards",
-    "bn": "Board notification"
+    "bn": "Board notification",
+    "swap": "Lesson swap · Today's timetable"
   },
   "pages": {
     "bds": {
@@ -118,7 +119,7 @@
       },
       "hero": {
         "kicker": "MornheIsland Board · Classroom displays",
-        "kickerTag": "v0.0.1 beta",
+        "kickerTag": "v0.0.2 beta",
         "title": "MornheIsland Board",
         "titleEn": "Classroom display board",
         "desc": "MornheIsland Board is a desktop display for classroom screens and all-in-one panels. A big clock, today's timetable, weather, notices and a daily quote all sit on one screen. It works on its own, or syncs everything from your school's MornheIsland console.",
@@ -128,7 +129,7 @@
         "proofSystem": "Windows 10 / 11 (x64)",
         "proofOffline": "Works offline",
         "proofFree": "Free public-interest project",
-        "status": "Desktop v0.0.1 beta is out — download the installer",
+        "status": "Desktop v0.0.2 beta is out — download the installer",
         "statusLink": "See how to get it",
         "chipSync": "Console connected",
         "chipSyncSub": "Timetable synced",
@@ -327,13 +328,13 @@
       },
       "download": {
         "eyebrow": "Get the desktop app",
-        "badge": "v0.0.1 beta · available now",
-        "title": "MornheIsland Board 0.0.1 beta is here.\nDownload it now.",
+        "badge": "v0.0.2 beta · available now",
+        "title": "MornheIsland Board 0.0.2 beta is here.\nDownload it now.",
         "desc": "The first public beta of MornheIsland Board for desktop is out: the core board, console sync, local cache and scan-to-notify all work. The installer is unsigned and does not auto-update — download it from the GitHub Release and verify the SHA-256.",
         "ctaGithub": "Get the source on GitHub",
         "ctaConsole": "Open console",
         "statusInstaller": "Public installer",
-        "statusInstallerValue": "v0.0.1 beta · Windows x64",
+        "statusInstallerValue": "v0.0.2 beta · Windows x64",
         "statusPreview": "Current stage",
         "statusPreviewValue": "P1 preview · source build still available",
         "statusNote": "Please download only from the GitHub Release. The installer is unsigned, so SmartScreen or some antivirus tools may flag it; check the SHA-256 listed in the release notes.",
@@ -361,14 +362,14 @@
         "reqLicenseValue": "Free public-interest project, no in-app purchases, no ads",
         "reqBuild": "Build environment",
         "reqBuildValue": "Node.js ≥ 20 · Rust ≥ 1.77 (stable) · Tauri v2; first build takes a while",
-        "ctaDownload": "Download for Windows (v0.0.1 beta)"
+        "ctaDownload": "Download for Windows (v0.0.2 beta)"
       },
       "faq": {
         "eyebrow": "FAQ",
         "title": "Questions you may have",
         "desc": "A few things about signing in, the console, scan-to-notify and where data lives. Have another question? Open an issue on GitHub.",
         "moreTitle": "Found a bug or have an idea?",
-        "moreDesc": "The 0.0.1 beta is out. Feedback and suggestions on GitHub are very welcome, and you can jump straight into the console to look around.",
+        "moreDesc": "The 0.0.2 beta is out. Feedback and suggestions on GitHub are very welcome, and you can jump straight into the console to look around.",
         "moreGithub": "Open GitHub Issues",
         "moreConsole": "Open console",
         "q1": "Do I need to sign in to use MornheIsland Board?",
@@ -382,14 +383,14 @@
         "q5": "Is it free?",
         "a5": "Yes. MornheIsland is a free public-interest project. The board has no in-app purchases, no ads and no paid tier.",
         "q6": "Which systems are supported, and how do I download the installer?",
-        "a6": "The desktop app targets Windows 10 / 11 (x64) and relies on the system WebView2 runtime. The 0.0.1 beta is available above; you can also build it from source with the steps above. Future versions will be announced via GitHub Releases.",
+        "a6": "The desktop app targets Windows 10 / 11 (x64) and relies on the system WebView2 runtime. The 0.0.2 beta is available above; you can also build it from source with the steps above. Future versions will be announced via GitHub Releases.",
         "q7": "Why does Windows flag the app as a trojan or a risk?",
-        "a7": "The installer is not code-signed yet, and the board uses features such as auto-start and a tray icon, so some security tools may report a false positive. The source code is fully open: you can review it and build it yourself. The SHA-256 for the 0.0.1 installer is in the release notes, and code signing may come later."
+        "a7": "The installer is not code-signed yet, and the board uses features such as auto-start and a tray icon, so some security tools may report a false positive. The source code is fully open: you can review it and build it yourself. The SHA-256 for the 0.0.2 installer is in the release notes, and code signing may come later."
       },
       "final": {
         "kicker": "MornheIsland Board · for classroom screens",
         "title": "The timetable, the weather and every notice,\nclear on the classroom screen.",
-        "desc": "Download the 0.0.1 beta today, build it from source, or head into the console first and see how MornheIsland manages classes and boards.",
+        "desc": "Download the 0.0.2 beta today, build it from source, or head into the console first and see how MornheIsland manages classes and boards.",
         "primary": "Open console",
         "secondary": "See how to get it"
       },
@@ -398,7 +399,7 @@
         "brandEn": "MornheIsland Board",
         "tagline": "A desktop board made for classroom screens: timetable, weather, notices and messages, all on one screen.",
         "badgeFree": "Free & public-interest",
-        "badgePreview": "v0.0.1 beta",
+        "badgePreview": "v0.0.2 beta",
         "exploreTitle": "Explore",
         "exploreFeatures": "Features",
         "exploreScenes": "Use cases",
@@ -779,7 +780,8 @@
           "schoolGo": "Go to schools",
           "schoolUpgrade": "Upgrade from Classes",
           "cw2MovedHint": "CW2 delivery and commands moved to their own page — schedule, policy and pairing all live there.",
-          "cw2Open": "Open CW2 control"
+          "cw2Open": "Open CW2 control",
+          "swapDay": "Swap a day"
         }
       },
       "thirdParty": {
@@ -2414,6 +2416,54 @@
       "accountNotAuthorized": "The signed-in account ({name}) is not bound to this class — enter the admin PIN.",
       "accountOk": "Verified with the bound account {name} — no PIN needed.",
       "pinUnlocked": "Verified with the admin PIN."
+    },
+    "swap": {
+      "extra": {
+        "title": "Lesson swap · Today's timetable",
+        "desc": "Adjust one day's timetable: replace a lesson's subject, or swap two lessons. It only changes what the board shows on that day — the original class plan is untouched, and you can restore the standard timetable at any time.",
+        "modelTitle": "How a swap takes effect",
+        "modelBody": "Once saved, the board uses this day's timetable for the current lesson, next lesson and the daily list; other days keep the standard timetable. Exam slots still take precedence.",
+        "pickClass": "Pick a class",
+        "pickDate": "Pick a date",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "adjusted": "Adjusted",
+        "unsaved": "Unsaved changes",
+        "restore": "Restore standard",
+        "save": "Save day's timetable",
+        "noClass": "You have no classes to manage yet — create one under Classes first.",
+        "noSchedule": "This class has no usable timetable yet (class plan / time layout missing). Link them in the class detail page first.",
+        "noEntries": "No lessons on this day (or nothing is scheduled for this weekday).",
+        "colTime": "Time",
+        "colPeriod": "Period",
+        "colSubject": "Subject",
+        "colActions": "Actions",
+        "breakTag": "Break",
+        "replace": "Change subject",
+        "swapBtn": "Swap with…",
+        "onlyClassEditable": "Breaks are not swappable",
+        "footNote": "“Change subject” replaces this lesson's subject; “Swap with…” exchanges subjects with another lesson on the same day. Click “Save day's timetable” to apply.",
+        "pickSubject": "Pick or type a subject",
+        "cancel": "Cancel",
+        "confirm": "OK",
+        "swapTitle": "Swap with another lesson",
+        "swapHint": "Swap the subject of lesson {n} ({subject}) with the lesson you pick below.",
+        "pickTarget": "Pick a lesson to swap with",
+        "replaceTitle": "Replace lesson {n} ({time})",
+        "replaceHint": "Current subject: {subject}. Pick a new subject to replace it.",
+        "subjectTooLong": "Subject must be 40 characters or fewer",
+        "emptySubject": "Subject cannot be empty",
+        "restoreConfirm": "Restore the standard timetable?",
+        "restoreConfirmBody": "This removes the swap for {date}; the day goes back to the standard timetable.",
+        "restored": "Standard timetable restored",
+        "saved": "Saved — the board will follow this day's timetable",
+        "saveFailed": "Save failed",
+        "loadFailed": "Failed to load",
+        "weekN": "Week {n}",
+        "oddWeek": "odd week",
+        "evenWeek": "even week",
+        "noTermStart": "Term start date not set (week unknown)"
+      }
     }
   },
   "components": {
@@ -2950,7 +3000,8 @@
       "adminAudit": "Sign-in audit",
       "developer": "Developer",
       "cw2": "Class Widgets 2",
-      "boards": "Boards"
+      "boards": "Boards",
+      "swap": "Lesson swap"
     }
   },
   "dashboard": {
@@ -3430,7 +3481,6 @@
       "unpairFailed": "Unpair failed: {msg}",
       "openBoard": "Back to board",
       "reloadBoard": "Reload board",
-      "aboutText": "MornheIsland Board desktop · MornheIsland Team · Protocol v1",
       "server": "Server",
       "protocol": "Sync protocol",
       "protocolValue": "v1 (10 s polling, exponential backoff)",
@@ -3474,7 +3524,26 @@
       "consoleUrl": "MornheIsland console URL (optional)",
       "consoleUrlHint": "Defaults to the server address; for local development enter the console URL, e.g. http://localhost:6003",
       "consoleUrlInvalid": "Enter an address starting with http:// or https://",
-      "serverHint": "After changing the server address, a bound board reconnects automatically. Leave blank for standalone use."
+      "serverHint": "After changing the server address, a bound board reconnects automatically. Leave blank for standalone use.",
+      "buildInfo": "Build",
+      "runtimeEnv": "Runtime",
+      "runtimeEnvVal": "Windows 10 / 11 · Microsoft Edge WebView2 · Tauri v2",
+      "license": "License",
+      "licenseVal": "AGPLv3 License",
+      "checkUpdate": "Check for updates",
+      "checkingUpdate": "Checking for updates",
+      "upToDate": "You are on the latest version (v{v})",
+      "updateAvailable": "New version available: {v}",
+      "openReleasePage": "Open release page",
+      "updateFailed": "Update check failed: {msg}",
+      "disclaimer": "MornheIsland Board is a free public-interest project: no purchases, no ads. Board data comes from the local cache; console-pushed settings sync while online.",
+      "notifySound": "Notification sound",
+      "notifySoundHint": "Play a sound when a notice appears on the board",
+      "notifyVolume": "Sound volume",
+      "winMin": "Minimize",
+      "winMax": "Maximize / restore",
+      "winClose": "Close",
+      "winSub": "Settings"
     },
     "common": {
       "cancel": "Cancel",

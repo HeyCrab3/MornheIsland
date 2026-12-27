@@ -30,6 +30,7 @@ import {
   User,
   Key,
   Connection,
+  Switch,
 } from "@element-plus/icons-vue";
 
 export interface NavItem {
@@ -96,6 +97,8 @@ export function useNavMenu() {
         { path: "/policy", label: t("sidebar.items.policy"), icon: Lock },
         { path: "/layout", label: t("sidebar.items.layout"), icon: Grid },
         { path: "/exams", label: t("sidebar.items.exams"), icon: Calendar },
+        // （2026-12-26 17:55）换课 / 当日调课：按日期覆盖某天的课表（换科目 / 两节对调）
+        { path: "/swap", label: t("sidebar.items.swap"), icon: Switch },
       ],
     },
     {

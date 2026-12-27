@@ -212,7 +212,7 @@
     </el-card>
 
     <!-- 绑定二步验证 -->
-    <el-dialog v-model="setupVisible" :title="$t('pages.security.bindTwoFactor')" width="440px" :close-on-click-modal="false">
+    <ResponsiveDrawer v-model:open="setupVisible" :title="$t('pages.security.bindTwoFactor')" :dismissible="false">
       <div v-if="setupData">
         <p class="text-sm text-gray-500 mb-3">
           {{ $t('pages.security.extra.scanAuthenticator') }}
@@ -252,7 +252,7 @@
           {{ $t('pages.security.extra.finishBinding') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
   </div>
 </template>
 
@@ -299,6 +299,7 @@
 </style>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import QrcodeVue from "qrcode.vue";
 import { Key } from "@element-plus/icons-vue";
 import api from "@/util/api";

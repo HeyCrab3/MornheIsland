@@ -289,7 +289,7 @@
     </el-tabs>
 
     <!-- 改名 -->
-    <el-dialog v-model="renameVisible" :title="$t('pages.schools.id.editSchoolName')" width="400px">
+    <ResponsiveDrawer v-model:open="renameVisible" :title="$t('pages.schools.id.editSchoolName')">
       <el-input v-model="renameDraft" maxlength="60" show-word-limit :placeholder="$t('pages.schools.id.schoolName')" />
       <div class="text-xs text-gray-400 mt-2">
         {{ $t('pages.schools.id.extra.renameHint') }}
@@ -298,10 +298,10 @@
         <el-button @click="renameVisible = false">{{ $t('reauth.cancel') }}</el-button>
         <el-button type="primary" :loading="renaming" @click="doRename">{{ $t('pages.subaccounts.save') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 挂入班级 -->
-    <el-dialog v-model="linkVisible" :title="$t('pages.schools.id.attachMoreClasses')" width="480px">
+    <ResponsiveDrawer v-model:open="linkVisible" :title="$t('pages.schools.id.attachMoreClasses')">
       <div class="text-sm text-gray-500 mb-3">{{ $t('pages.schools.id.extra.linkableHint') }}</div>
       <el-checkbox-group v-model="linkSelected" class="flex flex-col gap-2">
         <el-checkbox v-for="c in linkableClasses" :key="c.id" :value="c.id" class="!mr-0">
@@ -316,10 +316,10 @@
           {{ $t('pages.schools.id.extra.attach') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 批量推送通知 -->
-    <el-dialog v-model="notifyVisible" :title="$t('pages.schools.id.batchPushNotification')" width="440px">
+    <ResponsiveDrawer v-model:open="notifyVisible" :title="$t('pages.schools.id.batchPushNotification')">
       <el-input
         v-model="notifyMessage"
         type="textarea"
@@ -347,7 +347,7 @@
           {{ $t('pages.schools.id.extra.send') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 合并到其他学校 -->
     <el-dialog v-model="mergeVisible" :title="$t('pages.schools.id.mergeIntoAnotherSchool')" width="520px">
@@ -433,6 +433,7 @@
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { ArrowLeft, ArrowDown, OfficeBuilding } from "@element-plus/icons-vue";
 
 const { t } = useI18n();

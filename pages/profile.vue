@@ -5,7 +5,7 @@
     <el-card>
       <!-- 用户信息 -->
       <div class="flex items-center gap-4 mb-6">
-        <el-avatar :size="56" class="text-xl font-bold" style="background: var(--mi-brand)">
+        <el-avatar :size="56" class="text-xl font-bold" style="background: var(--mi-brand); color: #10151f">
           {{ userStore.userName?.charAt(0)?.toUpperCase() || '?' }}
         </el-avatar>
         <div>

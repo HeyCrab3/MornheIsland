@@ -249,7 +249,7 @@
     </el-dialog>
 
     <!-- 升级为学校维度 -->
-    <el-dialog v-model="showUpgrade" :title="$t('pages.classes.index.upgradeToSchoolManagement')" width="560px">
+    <ResponsiveDrawer v-model:open="showUpgrade" :title="$t('pages.classes.index.upgradeToSchoolManagement')" panelClass="sm:max-w-xl">
       <div v-if="upgradeTarget" class="space-y-3 text-sm">
         <div>
           <div class="text-xs text-gray-400 mb-1">{{ $t('pages.classes.index.extra.upgradeIncludes', { n: upgradeTarget.classCount }) }}</div>
@@ -309,7 +309,7 @@
         <el-button @click="showUpgrade = false">{{ $t('reauth.cancel') }}</el-button>
         <el-button type="primary" :loading="upgrading" @click="doUpgrade">{{ $t('pages.classes.index.extra.confirmUpgrade') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 下发配置弹窗 -->
     <ResponsiveDrawer v-model:open="showPreset" :title="$t('pages.classes.index.extra.presetDrawerTitle', { name: currentActiveRow.name })">

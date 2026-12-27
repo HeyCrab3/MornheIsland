@@ -113,7 +113,7 @@
     </div>
 
     <!-- 手动创建学校 -->
-    <el-dialog v-model="createVisible" :title="$t('pages.schools.index.createSchool')" width="420px">
+    <ResponsiveDrawer v-model:open="createVisible" :title="$t('pages.schools.index.createSchool')">
       <el-alert type="info" :closable="false" show-icon class="mb-3">
         {{ $t('pages.schools.index.extra.createHintBefore') }}<b>{{ $t('pages.schools.index.creator') }}</b>{{ $t('pages.schools.index.extra.createHintAfter') }}
       </el-alert>
@@ -133,11 +133,12 @@
           {{ $t('pages.subaccounts.create') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { OfficeBuilding, Plus, Search, ArrowRight } from "@element-plus/icons-vue";
 
 const { t } = useI18n();

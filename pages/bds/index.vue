@@ -398,9 +398,9 @@ const faqItems = computed(() => [
 const GITHUB_URL = 'https://github.com/HeyCrab3/MornheIsland'
 const ISSUES_URL = 'https://github.com/HeyCrab3/MornheIsland/issues'
 const README_URL = 'https://github.com/HeyCrab3/MornheIsland/blob/master/desktop/README.md'
-// （2026-12-19 21:30）桌面端 0.0.1 测试版已发布到 GitHub Release（资产名 ASCII，便于命令行下载）；下载区主按钮直链安装包。
-const BOARD_RELEASE_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/tag/board-v0.0.1'
-const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/download/board-v0.0.1/MornheIsland-Board_0.0.1_x64-setup.exe'
+// （2026-12-25 22:40）桌面端 0.0.2 测试版发布：更新 Release 标签与安装包直链（资产名 ASCII，便于命令行下载）。
+const BOARD_RELEASE_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/tag/board-v0.0.2'
+const BOARD_DOWNLOAD_URL = 'https://github.com/HeyCrab3/MornheIsland/releases/download/board-v0.0.2/MornheIsland-Board_0.0.2_x64-setup.exe'
 </script>
 
 <template>

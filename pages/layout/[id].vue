@@ -249,17 +249,17 @@
           </template>
         </el-drawer>
 
-        <el-dialog v-model="lineJsonOpen" title="这一行的原始 JSON" width="640px">
+        <ResponsiveDrawer v-model:open="lineJsonOpen" title="这一行的原始 JSON" panelClass="sm:max-w-2xl">
           <el-input v-model="lineJsonText" type="textarea" :rows="18" class="font-mono text-xs" />
           <template #footer>
             <el-button @click="lineJsonOpen = false">取消</el-button>
             <el-button type="primary" @click="applyLineJson">确定</el-button>
           </template>
-        </el-dialog>
+        </ResponsiveDrawer>
 
         <!-- （2026-12-25 19:08）导入：ClassIsland 的组件配置方案 JSON（ComponentProfiles/*.json，含 Lines 数组），
              或直接粘贴 Lines 数组；组件 Settings 原样保留。 -->
-        <el-dialog v-model="importOpen" title="导入主界面布局" width="720px">
+        <ResponsiveDrawer v-model:open="importOpen" title="导入主界面布局" panelClass="sm:max-w-3xl">
           <div class="text-xs text-gray-500 leading-relaxed mb-2">
             支持 ClassIsland 的「组件配置方案」JSON（含 <code>Lines</code> 数组），也可以直接粘贴 <code>Lines</code> 数组，
             或选一个 <code>ComponentProfiles</code> 里的 <code>*.json</code> 文件。组件的 Settings 会原样保留，
@@ -289,9 +289,9 @@
             <el-button @click="importOpen = false">取消</el-button>
             <el-button type="primary" @click="applyImport">导入</el-button>
           </template>
-        </el-dialog>
+        </ResponsiveDrawer>
 
-        <el-dialog v-model="pickerOpen" title="添加组件" width="680px" @open="loadPicker">
+        <ResponsiveDrawer v-model:open="pickerOpen" title="添加组件" panelClass="sm:max-w-3xl" @update:open="(v: boolean) => v && loadPicker()">
           <div class="picker-head">
             <el-input
               v-model="pickerSearch"
@@ -356,13 +356,14 @@
             </el-input>
             <span class="picker-manual-hint">GUID 不对会提示</span>
           </div>
-        </el-dialog>
+        </ResponsiveDrawer>
       </div>
     </template>
   </ResourceEditor>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import api from "@/util/api";
 import { componentName, isBuiltin, shortGuid, BUILTIN_COMPONENTS } from "@/composables/useCiComponents";
 

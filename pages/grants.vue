@@ -143,7 +143,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showLink" :title="$t('pages.grants.grantLinkCreated')" width="560px">
+    <ResponsiveDrawer v-model:open="showLink" :title="$t('pages.grants.grantLinkCreated')" panelClass="sm:max-w-xl">
       <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">
         {{ $t('pages.grants.extra.linkHint') }}
       </p>
@@ -158,9 +158,9 @@
       <template #footer>
         <el-button type="primary" @click="showLink = false">{{ $t('composables.useciresource.gotIt') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
-    <el-dialog v-model="showDelegate" :title="$t('pages.grants.delegateCode')" width="520px">
+    <ResponsiveDrawer v-model:open="showDelegate" :title="$t('pages.grants.delegateCode')">
       <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">
          {{ $t('pages.grants.extra.delegateHint1') }}
         <code class="px-1 rounded bg-gray-100 dark:bg-gray-800">/d</code>
@@ -182,7 +182,7 @@
         <el-button @click="copyText(delegateCode)">{{ $t('pages.grants.extra.copyCode') }}</el-button>
         <el-button type="primary" @click="showDelegate = false">{{ $t('composables.useciresource.gotIt') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <!-- 再验证：支持动态码与通行密钥，且浮在表单弹窗之上 -->
     <ReauthDialog ref="reauthRef" />
@@ -190,6 +190,7 @@
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 const { t } = useI18n();
 definePageMeta({ protected: true, title: "pageTitle.grants" });
 

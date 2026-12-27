@@ -603,6 +603,12 @@ const identity = computed(() => {
 });
 
 const todayEntries = computed<any[]>(() => {
+  // （2026-12-26 17:42）当日调课（换课）：课表数据带 overrides（ci_class_swaps），今天命中就整份用它
+  const ov = (board.value as any)?.overrides;
+  if (Array.isArray(ov)) {
+    const hit = ov.find((o: any) => o && o.date === ymd(now.value));
+    if (hit && Array.isArray(hit.entries)) return hit.entries;
+  }
   return pickTodayEntries(board.value, now.value.getDay(), currentWeek.value);
 });
 

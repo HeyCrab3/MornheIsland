@@ -58,7 +58,7 @@
       <el-empty v-else :image-size="100" :description="$t('components.resourcelist.extra.emptyHint', { label })" />
     </div>
 
-    <el-dialog v-model="showCreate" :title="$t('components.resourcelist.extra.createTitle', { label })" width="400px">
+    <ResponsiveDrawer v-model:open="showCreate" :title="$t('components.resourcelist.extra.createTitle', { label })">
       <el-form @submit.prevent="doCreate">
         <el-form-item :label="$t('components.resourcelist.extra.nameLabel', { label })" required>
           <el-input v-model="newName" :placeholder="$t('components.resourcelist.extra.namePlaceholder', { label })" @keyup.enter="doCreate" />
@@ -68,13 +68,14 @@
         <el-button @click="showCreate = false">{{ $t('reauth.cancel') }}</el-button>
         <el-button type="primary" :loading="creating" @click="doCreate">{{ $t('components.resourceeditor.confirm') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { Plus, Notebook, Timer, Collection, Lock, Document } from "@element-plus/icons-vue";
 
 const props = defineProps<{ collection: string; label: string }>();

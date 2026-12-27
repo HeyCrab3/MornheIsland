@@ -400,3 +400,52 @@
 .dark .text-neutral-500 {
   color: rgb(163 163 163);
 }
+
+/* （2026-12-26 01:10）暗色可读性修复（用户 m18652：暗色模式部分页面看不清）。
+   1) 主色 #A6C2F7 是浅蓝，白色文字压在它上面只有 1.8:1；暗色下主按钮/单选按钮激活态/分页当前页改用深色前景。
+   2) 危险色文字在深底上 4.2:1（12–14px 不足 4.5），暗色下把「文字类/朴素」危险按钮提亮一档；实心危险按钮保持白字。
+   3) 只在 .dark 下生效，浅色模式保持原样。 */
+.dark .el-button--primary:not(.is-text):not(.is-link):not(.is-plain) {
+  --el-button-text-color: #10151f;
+  --el-button-hover-text-color: #10151f;
+  --el-button-active-text-color: #10151f;
+  --el-button-disabled-text-color: rgba(16, 21, 31, 0.55);
+}
+.dark .el-radio-button.is-active .el-radio-button__original-radio:not(:disabled) + .el-radio-button__inner,
+.dark .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  color: #10151f;
+}
+.dark .el-pagination.is-background .el-pager li.is-active,
+.dark .el-pagination.is-background .btn-prev.is-active,
+.dark .el-pagination.is-background .btn-next.is-active {
+  color: #10151f;
+}
+.dark .el-button--danger.is-text,
+.dark .el-button--danger.is-link,
+.dark .el-button--danger.is-plain {
+  --el-button-text-color: #f56c6c;
+  --el-button-hover-link-text-color: #f89898;
+  --el-button-hover-text-color: #f89898;
+}
+.dark .el-button.is-disabled.el-button--danger {
+  --el-button-disabled-text-color: rgba(245, 108, 108, 0.55);
+}
+
+/* （2026-12-26 01:25）暗色补漏（重审后剩余项）：
+   - el-tag danger 文字 #E84545 在深底 4.25:1 → 提亮一档（4.9:1）；
+   - 禁用的主按钮沿用 #5d6b86 底，深色前景只有 3.4:1 → 改为浅色文字；
+   - el-switch inline-prompt 选中时是白字压主色（1.8:1）→ 选中态改深色字。 */
+/* （2026-12-26 01:28）补漏复审：上面的 `.dark .el-button--primary:not(...)` 权重是 5 个类，
+   压过了这里单写的 `.dark .el-button--primary.is-disabled`（3 个类），禁用文字色没生效；
+   el-tag--danger 则和 EP 的 `.el-tag.el-tag--danger` 权重打平被顺序压过。都提高权重。 */
+.dark .el-tag.el-tag--danger,
+.dark .el-tag.el-tag--danger .el-tag__content {
+  --el-tag-text-color: #f56c6c;
+  color: #f56c6c;
+}
+.dark .el-button.el-button--primary.is-disabled {
+  --el-button-disabled-text-color: rgba(255, 255, 255, 0.82) !important;
+}
+.dark .el-switch.is-checked .el-switch__inner-wrapper {
+  color: #10151f;
+}

@@ -143,7 +143,7 @@
     </el-dialog>
 
     <!-- 明文只出现这一次 -->
-    <el-dialog v-model="showCreated" :title="t('pages.developer.createdTitle')" width="560px" :close-on-click-modal="false">
+    <ResponsiveDrawer v-model:open="showCreated" :title="t('pages.developer.createdTitle')" panelClass="sm:max-w-xl" :dismissible="false">
       <el-alert type="warning" :closable="false" show-icon :title="t('pages.developer.createdWarning')" class="mb-3" />
       <div class="token-box">
         <code class="token-text">{{ createdToken }}</code>
@@ -155,13 +155,14 @@
       <template #footer>
         <el-button type="primary" @click="showCreated = false">{{ t("pages.developer.savedIt") }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { CopyDocument, Plus, Refresh } from "@element-plus/icons-vue";
 
 const { t } = useI18n();

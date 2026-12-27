@@ -106,7 +106,7 @@
       </el-card>
     </template>
 
-    <el-dialog v-model="dialogVisible" :title="$t('pages.admin.appeals.dialogTitle')" width="620px" append-to-body>
+    <ResponsiveDrawer v-model:open="dialogVisible" :title="$t('pages.admin.appeals.dialogTitle')" panelClass="sm:max-w-2xl">
       <template v-if="target">
         <div class="ap-detail">
           <div class="ap-detail-row">
@@ -173,13 +173,14 @@
           </el-button>
         </template>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 /**
  * 管理端：账号申诉处理（2026-12-05）。
  *

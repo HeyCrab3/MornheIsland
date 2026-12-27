@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="open" :title="t('nav.appearance')" width="460px">
+  <ResponsiveDrawer v-model:open="open" :title="t('nav.appearance')">
     <div class="space-y-5">
       <div>
         <div class="text-sm font-medium mb-2">{{ t('nav.appearanceWallpaper') }}</div>
@@ -58,10 +58,11 @@
         <el-switch :model-value="smooth" @update:model-value="(v: any) => onSmooth(Boolean(v))" />
       </div>
     </div>
-  </el-dialog>
+  </ResponsiveDrawer>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 // （2026-12-05 19:02）外观设置：壁纸 + 模糊 + 不透明度 + 流畅模式。
 // 壁纸在浏览器里先降采样再存 localStorage，避免一张 4K 图直接把配额打爆。
 const open = defineModel<boolean>({ default: false });

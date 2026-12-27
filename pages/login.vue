@@ -122,6 +122,12 @@
   --el-segmented-item-selected-bg-color: #eceaea;
   --el-border-radius-base: 10px;
 }
+/* （2026-12-26 01:12）暗色下分段控件：上面的 #000 选中文字在深底上对比只有 1.4:1，
+   暗色改为半透明亮底 + 亮字（浅色模式上面的规则不变）。 */
+.dark .custom-style .el-segmented {
+  --el-segmented-item-selected-color: #f2f3f5;
+  --el-segmented-item-selected-bg-color: rgba(255, 255, 255, 0.16);
+}
 </style>
 
 <script setup lang="ts">

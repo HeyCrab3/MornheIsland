@@ -15,7 +15,7 @@ export interface UiPrefs {
 }
 
 const KEY = "mi-ui-prefs-v1";
-const MIN_OPACITY = 0.6;
+const MIN_OPACITY = 0.3;
 
 const prefs = reactive<UiPrefs>({ wallpaper: null, blur: 8, opacity: 0.85, liquid: false });
 let loaded = false;

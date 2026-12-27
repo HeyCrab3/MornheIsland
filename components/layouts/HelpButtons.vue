@@ -87,7 +87,7 @@
     </div>
   </Teleport>
   <!-- （2026-12-18 22:40）优化了一下诊断信息当中对于用户信息的获取，尽量避免 userId 是空置，同时为确保 onMounted 正常执行 诊断信息的dialog会在用户关闭之后销毁 -->
-  <el-dialog :title="$t('components.layouts.helpbuttons.diagnosticInfo')" v-model="showDialog" destroy-on-close>
+  <ResponsiveDrawer v-model:open="showDialog" :title="$t('components.layouts.helpbuttons.diagnosticInfo')">
     <el-alert
       :title="$t('components.layouts.helpbuttons.diagnosticPrivacyHint')"
       show-icon
@@ -101,7 +101,7 @@
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.platform') }} {{diagnosedData.platform}}</p>
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.userId') }} {{store.userId}}</p>
     <p class="my-2">{{ $t('components.layouts.helpbuttons.extra.time') }} {{diagnosedData.time}}</p>
-  </el-dialog>
+  </ResponsiveDrawer>
 </template>
 
 <style>
@@ -132,6 +132,7 @@
 </style>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import {
   Service,
   More,

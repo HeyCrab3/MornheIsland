@@ -924,6 +924,10 @@ onMounted(() => {
   color: var(--el-text-color-placeholder);
   font-variant-numeric: tabular-nums;
 }
+/* （2026-12-26 01:12）暗色下 .section-count 压在 --mi-brand-light(#2a3550) 上只有 3.8:1，提亮一档 */
+.dark .section-count {
+  color: #aebbd6;
+}
 .seg-row {
   display: flex;
   align-items: center;

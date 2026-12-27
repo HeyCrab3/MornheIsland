@@ -136,7 +136,7 @@
       </el-card>
     </template>
 
-    <el-dialog v-model="notifyVisible" :title="$t('pages.devices.detail.notifyTitle')" width="440px">
+    <ResponsiveDrawer v-model:open="notifyVisible" :title="$t('pages.devices.detail.notifyTitle')">
       <el-form label-position="top">
         <el-form-item :label="$t('pages.classes.id.extra.notifyContent')" required>
           <el-input v-model="notifyForm.message" type="textarea" :rows="3" maxlength="200" show-word-limit />
@@ -156,11 +156,12 @@
           {{ $t('pages.classes.id.extra.notifySend') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import {
   ArrowLeft, Bell, Connection, Notebook, Picture, Refresh, RefreshRight, SwitchButton,
 } from "@element-plus/icons-vue";

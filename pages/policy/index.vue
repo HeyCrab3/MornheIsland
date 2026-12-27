@@ -75,7 +75,7 @@
 
     <!-- 创建：先选类型再填名字。CI（ClassIsland）和 CW2 的策略不是一套语义，
          放同一个集合里 CI 客户端会读到看不懂的数据，所以底层仍是两个集合。 -->
-    <el-dialog v-model="createOpen" :title="$t('pages.policy.index.extra.newPolicy')" width="440px">
+    <ResponsiveDrawer v-model:open="createOpen" :title="$t('pages.policy.index.extra.newPolicy')">
       <el-form label-position="top">
         <el-form-item :label="$t('pages.policy.index.extra.typeLabel')">
           <el-radio-group v-model="createType" class="w-full">
@@ -103,13 +103,14 @@
           {{ $t('components.resourceeditor.confirm') }}
         </el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 /** （2026-12-13 17:52）策略库合并页：ClassIsland 策略与 CW2 策略并列展示，创建时选类型 */
 import { Plus, Lock, Platform } from "@element-plus/icons-vue";
 

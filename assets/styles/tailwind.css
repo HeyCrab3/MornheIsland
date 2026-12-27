@@ -82,3 +82,66 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
+
+/* （2026-12-27 16:20）补齐 shadcn 官方模板里的 base 层：
+   1) Tailwind v4 的 `border` 默认取 currentColor（暗色下是白色），
+      之前没把 border-color 指到 --border，导致 Dialog / Drawer 等带 `border` 的组件
+      在暗色模式下多出一圈很扎眼的白边。
+   2) outline 一并按 shadcn 模板指到 ring/50，避免 focus ring 颜色跑偏。 */
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+}
+
+/* （2026-12-27 16:20）弹窗内容溢出时给个常显的细滚动条：
+   Windows 的悬浮滚动条平时看不见，内容被截断时用户根本不知道还能滚。 */
+.mi-dialog-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 28%, transparent) transparent;
+}
+
+/* （2026-12-27 16:45）模态层进出场动画。
+   之前照抄了 shadcn 的 `data-[state=open]:animate-in fade-in-0 zoom-in-95 …`，
+   可这些类来自 tailwindcss-animate / tw-animate-css 插件——项目里并没有装，
+   于是全是空类：弹窗「啪」地直接出现/消失，一点过渡都没有。
+   不为一个动画去动依赖（AGENTS.md：别动被固化的依赖），这里用原生 CSS 自己写：
+   遮罩淡入淡出；对话框从 96% 轻微放大 + 淡入（关闭反向）。
+   `scale` 是独立于 translate 的属性，不会和居中用的 -translate-x-1/2 打架。 */
+@keyframes mi-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mi-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes mi-pop-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes mi-pop-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.96; }
+}
+.mi-fade[data-state="open"] {
+  animation: mi-fade-in 180ms ease-out both;
+}
+.mi-fade[data-state="closed"] {
+  animation: mi-fade-out 140ms ease-in both;
+}
+.mi-pop[data-state="open"] {
+  animation: mi-pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.mi-pop[data-state="closed"] {
+  animation: mi-pop-out 140ms ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mi-fade[data-state="open"],
+  .mi-fade[data-state="closed"],
+  .mi-pop[data-state="open"],
+  .mi-pop[data-state="closed"] {
+    animation-duration: 1ms;
+  }
+}

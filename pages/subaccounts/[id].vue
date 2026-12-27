@@ -160,7 +160,7 @@
     </el-dialog>
 
     <!-- 一次性凭据 -->
-    <el-dialog v-model="showCreated" :title="$t('pages.subaccounts.resetPassword')" width="560px">
+    <ResponsiveDrawer v-model:open="showCreated" :title="$t('pages.subaccounts.resetPassword')" panelClass="sm:max-w-xl">
       <div class="rounded-xl bg-gray-50 dark:bg-gray-800 p-4 mb-3 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs text-gray-500">{{ $t('pages.subaccounts.extra.loginName') }}</span>
@@ -181,13 +181,14 @@
         <el-button @click="copyCreated">{{ $t('pages.subaccounts.extra.copy') }}</el-button>
         <el-button type="primary" @click="showCreated = false">{{ $t('composables.useciresource.gotIt') }}</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveDrawer>
 
     <ReauthDialog ref="reauthRef" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ResponsiveDrawer from "@/components/ui/ResponsiveDrawer.vue";
 import { ArrowLeft, CopyDocument, Delete, Key, Lock, Refresh, Unlock } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
